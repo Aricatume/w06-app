@@ -9,26 +9,89 @@
 </head>
 <body>
   <main class="shell">
-    <header class="topbar">
-      <span class="brand">2048 · Настраиваемая сетка и рандом</span>
+    <header class="header">
+      <span class="brand">2048</span>
       <button id="btn-open-guide" class="btn-guide" type="button">Гид</button>
     </header>
-    <section id="view-first-session" class="card">
-      <p class="kicker">Первый вход · 15 секунд</p>
-      <h1 id="hero-title">2048 · Настраиваемая сетка и рандом</h1>
-      <p id="hero-sub">Короткое и ясное знакомство: один понятный шаг без лишних настроек и шума.</p>
-      <div class="meta-strip">
-        <span class="chip">Чистый старт</span>
-        <span class="chip">Свой ритм</span>
-        <span class="chip">Локальное сохранение</span>
+    <section id="guide-card">
+      <div id="guide-step-1">
+        <h2>Один свайп соединяет пару</h2>
+        <p>Свайпните в любом направлении: одинаковые числа складываются, свободные клетки заполняются.</p>
+        <button id="btn-guide-next" class="btn primary guide-btn" type="button">Попробовать шаг 2</button>
       </div>
-      <button id="btn-hero-start" class="btn primary" type="button">Начать первый шаг</button>
+      <div id="guide-step-2" class="hidden">
+        <h2>Чистое поле ждёт ход</h2>
+        <p>Клетки с числами будто светятся. Свайпните, чтобы создать больше. Цель — собрать 2048.</p>
+        <button id="btn-guide-close" class="btn primary guide-btn" type="button">Начать партию</button>
+      </div>
     </section>
-    <section id="view-core" class="card hidden">
-      <h2 id="core-step-title">Рабочая панель</h2>
-      <p id="core-step-body">Основное действие готово к работе. Вернуться к описанию всегда можно кнопкой «Гид».</p>
-      <button id="btn-core-action" class="btn primary" type="button">Выполнить шаг</button>
-      <p id="core-feedback" class="feedback hidden"></p>
+    <section id="game-card">
+      <div class="stats">
+        <div><span>Счёт</span><strong id="score-value">0</strong></div>
+        <div><span>Рекорд</span><strong id="best-value">0</strong></div>
+        <div><span>Ступень</span><strong id="stage-badge">S0 Уютная классика</strong></div>
+      </div>
+      <div class="controls">
+        <div>
+          <label for="select-grid-size">Размер поля</label>
+          <select id="select-grid-size">
+            <option value="3">3</option>
+            <option value="4" selected>4</option>
+            <option value="5">5</option>
+            <option value="6">6</option>
+          </select>
+        </div>
+        <div>
+          <label for="select-four-chance">Шанс 4</label>
+          <select id="select-four-chance">
+            <option value="0">0</option>
+            <option value="10" selected>10</option>
+            <option value="25">25</option>
+            <option value="50">50</option>
+          </select>
+        </div>
+        <div>
+          <label for="select-spawn-pool">Пул спавна</label>
+          <select id="select-spawn-pool">
+            <option value="classic" selected>classic</option>
+            <option value="warmup">warmup</option>
+            <option value="large">large</option>
+          </select>
+        </div>
+      </div>
+      <p id="spawn-formula">Распределение спавна: 2 — 90%, 4 — 10%</p>
+      <div id="game-board" class="game-board grid-4">
+        <div class="tile" data-value="2">2</div>
+        <div class="tile" data-value="2">2</div>
+        <div class="cell-empty"></div>
+        <div class="cell-empty"></div>
+        <div class="cell-empty"></div>
+        <div class="cell-empty"></div>
+        <div class="cell-empty"></div>
+        <div class="cell-empty"></div>
+        <div class="cell-empty"></div>
+        <div class="cell-empty"></div>
+        <div class="cell-empty"></div>
+        <div class="cell-empty"></div>
+        <div class="cell-empty"></div>
+        <div class="cell-empty"></div>
+        <div class="cell-empty"></div>
+        <div class="cell-empty"></div>
+      </div>
+      <div class="directions">
+        <button id="btn-up" class="btn direction-btn" type="button">↑</button>
+        <button id="btn-left" class="btn direction-btn" type="button">←</button>
+        <button id="btn-down" class="btn direction-btn" type="button">↓</button>
+        <button id="btn-right" class="btn direction-btn" type="button">→</button>
+      </div>
+      <div class="controls">
+        <button id="btn-new-game" class="btn primary" type="button">Новая партия</button>
+        <button id="btn-undo" class="btn" type="button">Ход назад</button>
+      </div>
+    </section>
+    <section id="status-banner" class="card hidden">
+      <p id="status-text"></p>
+      <button id="btn-continue" class="btn primary" type="button">Продолжить дальше</button>
     </section>
   </main>
   <script src="./app.js"></script>
