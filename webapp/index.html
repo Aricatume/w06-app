@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self';" />
+  <title>2048 · Настраиваемая сетка и рандом</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <span class="brand">2048 · Настраиваемая сетка и рандом</span>
+      <button id="btn-open-guide" class="btn-guide" type="button">Гид</button>
+    </header>
+    <section id="view-first-session" class="card">
+      <p class="kicker">Первый вход · 15 секунд</p>
+      <h1 id="hero-title">2048 · Настраиваемая сетка и рандом</h1>
+      <p id="hero-sub">Короткое и ясное знакомство: один понятный шаг без лишних настроек и шума.</p>
+      <div class="meta-strip">
+        <span class="chip">Чистый старт</span>
+        <span class="chip">Свой ритм</span>
+        <span class="chip">Локальное сохранение</span>
+      </div>
+      <button id="btn-hero-start" class="btn primary" type="button">Начать первый шаг</button>
+    </section>
+    <section id="view-core" class="card hidden">
+      <h2 id="core-step-title">Рабочая панель</h2>
+      <p id="core-step-body">Основное действие готово к работе. Вернуться к описанию всегда можно кнопкой «Гид».</p>
+      <button id="btn-core-action" class="btn primary" type="button">Выполнить шаг</button>
+      <p id="core-feedback" class="feedback hidden"></p>
+    </section>
+  </main>
+  <script src="./app.js"></script>
+</body>
+</html>
