@@ -768,75 +768,54 @@
     ctx.fillText("Счёт: " + state.cubeScore, canvas.width - 12, 10);
     ctx.restore();
 
-    // Volumetric 3D axes projected through project() from cube center
-    const center = project(0, 0, 0);
-    const axisUnit = 1.5; // length of each axis in cube units
-    const headSize = 0.18; // arrowhead size in cube units
-
-    function drawArrow(p0, p1, color) {
+    // Compass: объёмные 3D-оси из центра куба через перспективную проекцию
+    const axisLen = 1.4;
+    const arrowLen = 0.18;
+    const drawAxis = (dx, dy, dz, color, label) => {
+      const start = project(0, 0, 0);
+      const end = project(dx * axisLen, dy * axisLen, dz * axisLen);
+      // Основная линия оси
       ctx.save();
       ctx.strokeStyle = color;
       ctx.fillStyle = color;
-      ctx.lineWidth = 3;
-      ctx.lineJoin = "round";
-      ctx.lineCap = "round";
-      // shaft
+      ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.moveTo(p0.sx, p0.sy);
-      ctx.lineTo(p1.sx, p1.sy);
+      ctx.moveTo(start.sx, start.sy);
+      ctx.lineTo(end.sx, end.sy);
       ctx.stroke();
-      // arrowhead: triangle at p1 pointing along the shaft direction
-      const dx = p1.sx - p0.sx;
-      const dy = p1.sy - p0.sy;
-      const len = Math.hypot(dx, dy) || 1;
-      const ux = dx / len;
-      const uy = dy / len;
-      const perpX = -uy;
-      const perpY = ux;
-      const headLen = Math.max(8, headSize * 90);
-      const baseX = p1.sx - ux * headLen;
-      const baseY = p1.sy - uy * headLen;
+
+      // Стрелка на конце (треугольник, перпендикулярный оси)
+      const arrowAngle = Math.atan2(end.sy - start.sy, end.sx - start.sx);
+      const arrowLeft = {
+        sx: end.sx - arrowLen * Math.cos(arrowAngle - 0.4),
+        sy: end.sy - arrowLen * Math.sin(arrowAngle - 0.4)
+      };
+      const arrowRight = {
+        sx: end.sx - arrowLen * Math.cos(arrowAngle + 0.4),
+        sy: end.sy - arrowLen * Math.sin(arrowAngle + 0.4)
+      };
       ctx.beginPath();
-      ctx.moveTo(p1.sx, p1.sy);
-      ctx.lineTo(baseX + perpX * headLen * 0.5, baseY + perpY * headLen * 0.5);
-      ctx.lineTo(baseX - perpX * headLen * 0.5, baseY - perpY * headLen * 0.5);
+      ctx.moveTo(end.sx, end.sy);
+      ctx.lineTo(arrowLeft.sx, arrowLeft.sy);
+      ctx.lineTo(arrowRight.sx, arrowRight.sy);
       ctx.closePath();
       ctx.fill();
       ctx.restore();
-    }
 
-    // X axis: red, from center to +X
-    const xEnd = project(axisUnit, 0, 0);
-    drawArrow(center, xEnd, "#ef4444");
-    ctx.save();
-    ctx.fillStyle = "#ef4444";
-    ctx.font = "bold 14px -apple-system, BlinkMacSystemFont, sans-serif";
-    ctx.textAlign = "left";
-    ctx.textBaseline = "middle";
-    ctx.fillText("X", xEnd.sx + 8, xEnd.sy);
-    ctx.restore();
+      // Подпись ligeramente за концом оси
+      const labelPos = project(dx * (axisLen + 0.25), dy * (axisLen + 0.25), dz * (axisLen + 0.25));
+      ctx.save();
+      ctx.fillStyle = color;
+      ctx.font = "bold 15px -apple-system, BlinkMacSystemFont, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(label, labelPos.sx, labelPos.sy);
+      ctx.restore();
+    };
 
-    // Y axis: green, from center to +Y
-    const yEnd = project(0, axisUnit, 0);
-    drawArrow(center, yEnd, "#22c55e");
-    ctx.save();
-    ctx.fillStyle = "#22c55e";
-    ctx.font = "bold 14px -apple-system, BlinkMacSystemFont, sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "bottom";
-    ctx.fillText("Y", yEnd.sx, yEnd.sy - 8);
-    ctx.restore();
-
-    // Z axis: blue, from center to +Z
-    const zEnd = project(0, 0, axisUnit);
-    drawArrow(center, zEnd, "#3b82f6");
-    ctx.save();
-    ctx.fillStyle = "#3b82f6";
-    ctx.font = "bold 14px -apple-system, BlinkMacSystemFont, sans-serif";
-    ctx.textAlign = "right";
-    ctx.textBaseline = "middle";
-    ctx.fillText("Z", zEnd.sx - 8, zEnd.sy);
-    ctx.restore();
+    drawAxis(1, 0, 0, "#ef4444", "X"); // X - красная
+    drawAxis(0, 1, 0, "#22c55e", "Y"); // Y - зелёная
+    drawAxis(0, 0, 1, "#3b82f6", "Z"); // Z - синяя
   }
 
   function updateStats() {
