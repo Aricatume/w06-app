@@ -683,6 +683,46 @@
     return "#7c3aed";
   }
 
+  function drawGridLines() {
+    const n = state.cubeSize;
+    const offset = (n - 1) / 2;
+    ctx.save();
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.3)";
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 3]);
+    for (let x = 0; x <= n; x++) {
+      for (let y = 0; y <= n; y++) {
+        const p1 = project(x - offset, y - offset, -offset);
+        const p2 = project(x - offset, y - offset, offset);
+        ctx.beginPath();
+        ctx.moveTo(p1.sx, p1.sy);
+        ctx.lineTo(p2.sx, p2.sy);
+        ctx.stroke();
+      }
+    }
+    for (let x = 0; x <= n; x++) {
+      for (let z = 0; z <= n; z++) {
+        const p1 = project(x - offset, -offset, z - offset);
+        const p2 = project(x - offset, offset, z - offset);
+        ctx.beginPath();
+        ctx.moveTo(p1.sx, p1.sy);
+        ctx.lineTo(p2.sx, p2.sy);
+        ctx.stroke();
+      }
+    }
+    for (let y = 0; y <= n; y++) {
+      for (let z = 0; z <= n; z++) {
+        const p1 = project(-offset, y - offset, z - offset);
+        const p2 = project(offset, y - offset, z - offset);
+        ctx.beginPath();
+        ctx.moveTo(p1.sx, p1.sy);
+        ctx.lineTo(p2.sx, p2.sy);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
   function render3D() {
     const n = state.cubeSize;
     const b = state.cubeBoard;
@@ -693,6 +733,8 @@
     const faceColor = "#94a3b8";
 
     const corner = (x, y, z) => project(x - offset, y - offset, z - offset);
+
+    drawGridLines();
 
     drawCubeFace([
       corner(-offset, -offset, -offset),
@@ -816,6 +858,24 @@
     drawAxis(1, 0, 0, "#ef4444", "X"); // X - красная
     drawAxis(0, 1, 0, "#22c55e", "Y"); // Y - зелёная
     drawAxis(0, 0, 1, "#3b82f6", "Z"); // Z - синяя
+
+    // Camera coordinates display
+    ctx.save();
+    ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.4)";
+    ctx.lineWidth = 1;
+    ctx.font = "12px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    const camX = state.cameraX.toFixed(2);
+    const camY = state.cameraY.toFixed(2);
+    const cubeSize = state.cubeSize;
+    const coordText = "Camera X: " + camX + ", Camera Y: " + camY + ", Cube Size: " + cubeSize;
+    ctx.fillText(coordText, 10, 10);
+    const textWidth = ctx.measureText(coordText).width;
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.4)";
+    ctx.strokeText(coordText, 10, 10);
+    ctx.restore();
   }
 
   function updateStats() {
@@ -925,7 +985,7 @@
 
   byId("btn-cam-reset")?.addEventListener("click", function () {
     state.cameraY = 0;
-    state.cameraX = 0.5;
+    state.cameraX = 0;
     saveState();
     render3D();
   });
