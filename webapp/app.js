@@ -768,37 +768,74 @@
     ctx.fillText("Счёт: " + state.cubeScore, canvas.width - 12, 10);
     ctx.restore();
 
-    // Compass: draw colored axes from cube center
-    const compassCenter = project(0, 0, 0);
-    const axisLen = Math.min(canvas.width, canvas.height) * 0.35;
+    // Volumetric 3D axes projected through project() from cube center
+    const center = project(0, 0, 0);
+    const axisUnit = 1.5; // length of each axis in cube units
+    const headSize = 0.18; // arrowhead size in cube units
+
+    function drawArrow(p0, p1, color) {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = 3;
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      // shaft
+      ctx.beginPath();
+      ctx.moveTo(p0.sx, p0.sy);
+      ctx.lineTo(p1.sx, p1.sy);
+      ctx.stroke();
+      // arrowhead: triangle at p1 pointing along the shaft direction
+      const dx = p1.sx - p0.sx;
+      const dy = p1.sy - p0.sy;
+      const len = Math.hypot(dx, dy) || 1;
+      const ux = dx / len;
+      const uy = dy / len;
+      const perpX = -uy;
+      const perpY = ux;
+      const headLen = Math.max(8, headSize * 90);
+      const baseX = p1.sx - ux * headLen;
+      const baseY = p1.sy - uy * headLen;
+      ctx.beginPath();
+      ctx.moveTo(p1.sx, p1.sy);
+      ctx.lineTo(baseX + perpX * headLen * 0.5, baseY + perpY * headLen * 0.5);
+      ctx.lineTo(baseX - perpX * headLen * 0.5, baseY - perpY * headLen * 0.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // X axis: red, from center to +X
+    const xEnd = project(axisUnit, 0, 0);
+    drawArrow(center, xEnd, "#ef4444");
     ctx.save();
-    ctx.strokeStyle = "#ef4444"; // X - red
     ctx.fillStyle = "#ef4444";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(compassCenter.sx, compassCenter.sy);
-    ctx.lineTo(compassCenter.sx + axisLen, compassCenter.sy);
-    ctx.stroke();
-    ctx.font = "14px -apple-system, BlinkMacSystemFont, sans-serif";
-    ctx.textAlign = "center";
+    ctx.font = "bold 14px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.fillText("X", compassCenter.sx + axisLen + 6, compassCenter.sy);
+    ctx.fillText("X", xEnd.sx + 8, xEnd.sy);
+    ctx.restore();
 
-    ctx.strokeStyle = "#22c55e"; // Y - green
+    // Y axis: green, from center to +Y
+    const yEnd = project(0, axisUnit, 0);
+    drawArrow(center, yEnd, "#22c55e");
+    ctx.save();
     ctx.fillStyle = "#22c55e";
-    ctx.beginPath();
-    ctx.moveTo(compassCenter.sx, compassCenter.sy);
-    ctx.lineTo(compassCenter.sx, compassCenter.sy - axisLen);
-    ctx.stroke();
-    ctx.fillText("Y", compassCenter.sx, compassCenter.sy - axisLen - 6);
+    ctx.font = "bold 14px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "bottom";
+    ctx.fillText("Y", yEnd.sx, yEnd.sy - 8);
+    ctx.restore();
 
-    ctx.strokeStyle = "#3b82f6"; // Z - blue
+    // Z axis: blue, from center to +Z
+    const zEnd = project(0, 0, axisUnit);
+    drawArrow(center, zEnd, "#3b82f6");
+    ctx.save();
     ctx.fillStyle = "#3b82f6";
-    ctx.beginPath();
-    ctx.moveTo(compassCenter.sx, compassCenter.sy);
-    ctx.lineTo(compassCenter.sx - axisLen, compassCenter.sy);
-    ctx.stroke();
-    ctx.fillText("Z", compassCenter.sx - axisLen - 6, compassCenter.sy);
+    ctx.font = "bold 14px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    ctx.fillText("Z", zEnd.sx - 8, zEnd.sy);
     ctx.restore();
   }
 
