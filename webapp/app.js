@@ -380,7 +380,6 @@
   function hasValidMoves3D() {
     const n = state.cubeSize;
     const b = state.cubeBoard;
-    // empty cell -> valid move
     for (let x = 0; x < n; x++) {
       for (let y = 0; y < n; y++) {
         for (let z = 0; z < n; z++) {
@@ -388,7 +387,6 @@
         }
       }
     }
-    // equal neighbours along any axis
     for (let x = 0; x < n; x++) {
       for (let y = 0; y < n; y++) {
         for (let z = 0; z < n; z++) {
@@ -403,7 +401,6 @@
     return false;
   }
 
-  /* Shift along X axis: "left" = toward smaller x, "right" = toward larger x */
   function shiftX(dir) {
     const n = state.cubeSize;
     const b = state.cubeBoard;
@@ -430,7 +427,6 @@
     return changed;
   }
 
-  /* Shift along Y axis: "up" = toward smaller y, "down" = toward larger y */
   function shiftY(dir) {
     const n = state.cubeSize;
     const b = state.cubeBoard;
@@ -457,7 +453,6 @@
     return changed;
   }
 
-  /* Shift along Z axis: "deep" = toward smaller z (away from viewer), "toward" = larger z */
   function shiftZ(dir) {
     const n = state.cubeSize;
     const b = state.cubeBoard;
@@ -550,21 +545,17 @@
   function project(x, y, z) {
     const n = state.cubeSize;
     const offset = (n - 1) / 2;
-    // center coordinates
     let cx = x - offset;
     let cy = y - offset;
     let cz = z - offset;
-    // rotate around Y
     const cyCos = Math.cos(state.cameraY);
     const cySin = Math.sin(state.cameraY);
     const x1 = cx * cyCos - cz * cySin;
     const z1 = cx * cySin + cz * cyCos;
-    // rotate around X
     const cxCos = Math.cos(state.cameraX);
     const cxSin = Math.sin(state.cameraX);
     const y1 = cy * cxCos - z1 * cxSin;
     const z2 = cy * cxSin + z1 * cxCos;
-    // perspective
     const f = 520;
     const camDist = 7;
     const depth = z2 + camDist;
@@ -601,29 +592,35 @@
     const n = state.cubeSize;
     const offset = (n - 1) / 2;
     const half = 0.42;
+    const thickness = 0.25;
     const p = [];
     const corners = [
       { x: -half, y: -half, z: -half },
       { x: half, y: -half, z: -half },
       { x: half, y: half, z: -half },
       { x: -half, y: half, z: -half },
-      { x: -half, y: -half, z: half },
-      { x: half, y: -half, z: half },
-      { x: half, y: half, z: half },
-      { x: -half, y: half, z: half }
+      { x: -half, y: -half, z: -half + thickness },
+      { x: half, y: -half, z: -half + thickness },
+      { x: half, y: half, z: -half + thickness },
+      { x: -half, y: half, z: -half + thickness }
     ];
-    // translate to cell center
     const cx0 = x - offset;
     const cy0 = y - offset;
     const cz0 = z - offset;
     for (const c of corners) {
       p.push(project(cx0 + c.x, cy0 + c.y, cz0 + c.z));
     }
-    // use front face (z = -half side toward camera based on view)
-    const avgZ = (p[0].z + p[1].z + p[2].z + p[3].z) / 4;
     const col = tileColor(val);
     const textCol = val >= 4096 ? "#f8fafc" : "#0f172a";
-    // draw tile face as a square projected
+
+    const shadeColor = (hex, factor) => {
+      const c = hex.charAt(0) === "#" ? hex.substring(1) : hex;
+      const r = Math.max(0, Math.min(255, Math.round(parseInt(c.substring(0, 2), 16) * factor)));
+      const g = Math.max(0, Math.min(255, Math.round(parseInt(c.substring(2, 4), 16) * factor)));
+      const b = Math.max(0, Math.min(255, Math.round(parseInt(c.substring(4, 6), 16) * factor)));
+      return "#" + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+    };
+
     ctx.save();
     ctx.globalAlpha = 0.92;
     ctx.fillStyle = col;
@@ -637,7 +634,8 @@
     ctx.strokeStyle = "rgba(255,255,255,0.35)";
     ctx.lineWidth = 2;
     ctx.stroke();
-    // draw number centered on face
+    ctx.restore();
+
     const cx = (p[0].sx + p[1].sx + p[2].sx + p[3].sx) / 4;
     const cy = (p[0].sy + p[1].sy + p[2].sy + p[3].sy) / 4;
     const size = Math.max(12, Math.min(40, 26 * p[0].scale));
@@ -646,21 +644,33 @@
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(String(val), cx, cy);
-    // thickness: draw bottom edges
-    ctx.restore();
-    // draw depth edges (from front face to back face) — subtle thickness
-    ctx.save();
-    ctx.strokeStyle = "rgba(0,0,0,0.35)";
-    ctx.lineWidth = 1.5;
-    const front = [0, 1, 2, 3];
-    const back = [4, 5, 6, 7];
-    for (let i = 0; i < 4; i++) {
+
+    const sideFaces = [
+      [0, 3, 7, 4],
+      [1, 2, 6, 5],
+      [0, 1, 5, 4],
+      [3, 2, 6, 7]
+    ];
+    const sideShades = [0.65, 0.55, 0.5, 0.4];
+
+    for (let si = 0; si < sideFaces.length; si++) {
+      const face = sideFaces[si];
+      const shadedCol = shadeColor(col, sideShades[si]);
+      ctx.save();
+      ctx.globalAlpha = 0.85;
+      ctx.fillStyle = shadedCol;
       ctx.beginPath();
-      ctx.moveTo(p[front[i]].sx, p[front[i]].sy);
-      ctx.lineTo(p[back[i]].sx, p[back[i]].sy);
+      ctx.moveTo(p[face[0]].sx, p[face[0]].sy);
+      ctx.lineTo(p[face[1]].sx, p[face[1]].sy);
+      ctx.lineTo(p[face[2]].sx, p[face[2]].sy);
+      ctx.lineTo(p[face[3]].sx, p[face[3]].sy);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "rgba(0,0,0,0.15)";
+      ctx.lineWidth = 1;
       ctx.stroke();
+      ctx.restore();
     }
-    ctx.restore();
   }
 
   function tileColor(val) {
@@ -670,7 +680,7 @@
       512: "#bef264", 1024: "#7dd3fc", 2048: "#d8b4fe"
     };
     if (map[val]) return map[val];
-    return "#7c3aed"; // 4096+
+    return "#7c3aed";
   }
 
   function render3D() {
@@ -679,49 +689,46 @@
     const offset = (n - 1) / 2;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    // draw cube faces (semi-transparent wireframe-ish shells)
     const faceAlpha = 0.08;
     const faceColor = "#94a3b8";
 
-    // helper to project a corner of the outer cube
     const corner = (x, y, z) => project(x - offset, y - offset, z - offset);
 
-    // Bottom face (z = -offset)
     drawCubeFace([
       corner(-offset, -offset, -offset),
       corner(offset, -offset, -offset),
       corner(offset, offset, -offset),
       corner(-offset, offset, -offset)
     ], faceColor, faceAlpha);
-    // Top face (z = +offset)
+
     drawCubeFace([
       corner(-offset, -offset, offset),
       corner(offset, -offset, offset),
       corner(offset, offset, offset),
       corner(-offset, offset, offset)
     ], faceColor, faceAlpha);
-    // Left face (x = -offset)
+
     drawCubeFace([
       corner(-offset, -offset, -offset),
       corner(-offset, offset, -offset),
       corner(-offset, offset, offset),
       corner(-offset, -offset, offset)
     ], faceColor, faceAlpha);
-    // Right face (x = +offset)
+
     drawCubeFace([
       corner(offset, -offset, -offset),
       corner(offset, offset, -offset),
       corner(offset, offset, offset),
       corner(offset, -offset, offset)
     ], faceColor, faceAlpha);
-    // Front face (y = -offset)
+
     drawCubeFace([
       corner(-offset, -offset, -offset),
       corner(offset, -offset, -offset),
       corner(offset, -offset, offset),
       corner(-offset, -offset, offset)
     ], faceColor, faceAlpha);
-    // Back face (y = +offset)
+
     drawCubeFace([
       corner(-offset, offset, -offset),
       corner(offset, offset, -offset),
@@ -729,7 +736,6 @@
       corner(-offset, offset, offset)
     ], faceColor, faceAlpha);
 
-    // draw tiles
     for (let x = 0; x < n; x++) {
       for (let y = 0; y < n; y++) {
         for (let z = 0; z < n; z++) {
@@ -741,7 +747,6 @@
       }
     }
 
-    // Z-layer labels on canvas (no DOM text) — compact slices
     ctx.save();
     ctx.fillStyle = "#94a3b8";
     ctx.font = "12px -apple-system, BlinkMacSystemFont, sans-serif";
@@ -755,7 +760,6 @@
     }
     ctx.restore();
 
-    // score overlay on canvas
     ctx.save();
     ctx.fillStyle = "#f8fafc";
     ctx.font = "bold 16px -apple-system, BlinkMacSystemFont, sans-serif";
@@ -830,7 +834,6 @@
   function hideFirstSession() {
     byId("cos-first-session").classList.add("hidden");
   }
-
 
   function switchTo3D() {
     if (state.cubeBoard.length === 0) {
@@ -919,7 +922,6 @@
     byId("guide-card").classList.add("hidden");
   });
 
-  /* First Session buttons */
   byId("btn-fs-next")?.addEventListener("click", function () {
     byId("cos-fs-step-1").classList.add("hidden");
     byId("cos-fs-step-2").classList.remove("hidden");
@@ -932,7 +934,6 @@
     switchTo3D();
   });
 
-  /* Keyboard: 2D arrows/WASD + 3D Q/E depth */
   document.addEventListener("keydown", function (e) {
     if (e.target.tagName === "SELECT" || e.target.tagName === "INPUT") return;
     const key = e.key.toLowerCase();
@@ -944,7 +945,6 @@
     else if (key === "e") { e.preventDefault(); if (state.mode === "3d") { makeMove("toward"); } }
   });
 
-  /* Canvas drag rotation (mouse + touch) */
   canvas.addEventListener("mousedown", function (e) {
     state.isDragging = true;
     state.lastMouseX = e.clientX;
@@ -959,7 +959,6 @@
     const dy = e.clientY - state.lastMouseY;
     state.cameraY += dx * 0.008;
     state.cameraX += dy * 0.008;
-    // clamp vertical rotation
     if (state.cameraX < -1.2) state.cameraX = -1.2;
     if (state.cameraX > 1.2) state.cameraX = 1.2;
     state.lastMouseX = e.clientX;
@@ -988,7 +987,6 @@
     state.isDragging = false;
   });
 
-  /* 2D touch swipe on board */
   byId("game-board")?.addEventListener("touchstart", function (e) {
     const touch = e.touches[0];
     state.lastMouseX = touch.clientX;
@@ -1011,7 +1009,6 @@
      BOOT
      ======================================================================== */
   loadState();
-  // render once after load; first session shown inside loadState path if needed
   if (state.firstSessionDone) {
     renderAll();
   } else {
