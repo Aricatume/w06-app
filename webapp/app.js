@@ -860,10 +860,12 @@
       byId("mode-3d").classList.add("active");
       byId("mode-2d").classList.remove("active");
       byId("cube-canvas").classList.remove("hidden");
+      byId("depth-controls").classList.remove("hidden");
     } else {
       byId("mode-2d").classList.add("active");
       byId("mode-3d").classList.remove("active");
       byId("cube-canvas").classList.add("hidden");
+      byId("depth-controls").classList.add("hidden");
     }
   }
 

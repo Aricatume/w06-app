@@ -68,6 +68,8 @@ button, select { background: #1e293b; color: #f8fafc; border: 1px solid rgba(148
 .stats { display: flex; flex-wrap: wrap; gap: 12px; margin: 8px 0; font-size: 13px; }
 .stats > div { display: flex; align-items: baseline; gap: 6px; }
 .stat-item strong { font-size: 20px; }
+.directions { display: flex; gap: 6px; justify-content: center; margin: 10px 0; }
+.direction-btn { flex: 1; max-width: 60px; height: 60px; }
 .status-banner { padding: 12px; font-size: 14px; }
 #guide-card, #game-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 20px; margin-bottom: 14px; }
 #guide-card.hidden, #game-card.hidden { display: none !important; }
@@ -82,6 +84,8 @@ button, select { background: #1e293b; color: #f8fafc; border: 1px solid rgba(148
 
 /* ---- 3D canvas ---- */
 #cube-canvas { background: #0b1120; border: 1px solid var(--border); border-radius: 12px; display: block; margin: 10px auto 6px; max-width: 100%; height: auto; }
+#depth-controls { display: flex; gap: 8px; justify-content: center; margin: 6px 0 10px; }
+#depth-controls button { font-size: 13px; padding: 8px 14px; border-radius: 10px; }
 
 /* ---- 3D direction panel ---- */
 .dir-panel { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 10px; }
