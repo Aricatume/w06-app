@@ -836,17 +836,13 @@
     if (state.mode === "2d") {
       byId("game-card").classList.remove("hidden");
       byId("game-board").classList.remove("hidden");
-      byId("directions").classList.remove("hidden");
       byId("dir-panel-3d").classList.add("hidden");
-      byId("depth-controls").classList.add("hidden");
       byId("cube-canvas").classList.add("hidden");
       render2D();
     } else {
       byId("game-card").classList.remove("hidden");
       byId("game-board").classList.add("hidden");
-      byId("directions").classList.add("hidden");
       byId("dir-panel-3d").classList.remove("hidden");
-      byId("depth-controls").classList.remove("hidden");
       byId("cube-canvas").classList.remove("hidden");
       render3D();
     }
@@ -864,12 +860,10 @@
       byId("mode-3d").classList.add("active");
       byId("mode-2d").classList.remove("active");
       byId("cube-canvas").classList.remove("hidden");
-      byId("depth-controls").classList.remove("hidden");
     } else {
       byId("mode-2d").classList.add("active");
       byId("mode-3d").classList.remove("active");
       byId("cube-canvas").classList.add("hidden");
-      byId("depth-controls").classList.add("hidden");
     }
   }
 
@@ -918,9 +912,6 @@
   byId("btn-down")?.addEventListener("click", function () { makeMove("down"); });
   byId("btn-left")?.addEventListener("click", function () { makeMove("left"); });
   byId("btn-right")?.addEventListener("click", function () { makeMove("right"); });
-
-  byId("btn-deep")?.addEventListener("click", function () { makeMove3D("deep"); });
-  byId("btn-toward")?.addEventListener("click", function () { makeMove3D("toward"); });
 
   // 3D direction panel buttons
   byId("dir-up")?.addEventListener("click", function () { makeMove3D("up"); });
