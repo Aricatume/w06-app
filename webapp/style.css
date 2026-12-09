@@ -87,6 +87,13 @@ button, select { background: #1e293b; color: #f8fafc; border: 1px solid rgba(148
 #depth-controls { display: flex; gap: 8px; justify-content: center; margin: 6px 0 10px; }
 #depth-controls button { font-size: 13px; padding: 8px 14px; border-radius: 10px; }
 
+/* ---- 3D direction panel ---- */
+.dir-panel { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 10px; }
+.dir-row { display: flex; gap: 6px; justify-content: center; }
+.dir-panel button { font-size: 12px; padding: 6px 10px; border-radius: 8px; background: #1e293b; color: #f8fafc; border: 1px solid rgba(148, 163, 184, 0.35); cursor: pointer; }
+.dir-panel button:hover { background: rgba(255,255,255,0.06); }
+.dir-panel button.active { background: #1d4ed8; color: #ffffff; border-color: #2563eb; }
+
 /* ---- First Session ---- */
 #cos-first-session { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px; margin-bottom: 10px; text-align: center; }
 #cos-first-session h2 { font-size: 16px; margin: 0 0 8px; color: #f8fafc; }

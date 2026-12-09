@@ -767,6 +767,39 @@
     ctx.textBaseline = "top";
     ctx.fillText("Счёт: " + state.cubeScore, canvas.width - 12, 10);
     ctx.restore();
+
+    // Compass: draw colored axes from cube center
+    const compassCenter = project(0, 0, 0);
+    const axisLen = Math.min(canvas.width, canvas.height) * 0.35;
+    ctx.save();
+    ctx.strokeStyle = "#ef4444"; // X - red
+    ctx.fillStyle = "#ef4444";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(compassCenter.sx, compassCenter.sy);
+    ctx.lineTo(compassCenter.sx + axisLen, compassCenter.sy);
+    ctx.stroke();
+    ctx.font = "14px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("X", compassCenter.sx + axisLen + 6, compassCenter.sy);
+
+    ctx.strokeStyle = "#22c55e"; // Y - green
+    ctx.fillStyle = "#22c55e";
+    ctx.beginPath();
+    ctx.moveTo(compassCenter.sx, compassCenter.sy);
+    ctx.lineTo(compassCenter.sx, compassCenter.sy - axisLen);
+    ctx.stroke();
+    ctx.fillText("Y", compassCenter.sx, compassCenter.sy - axisLen - 6);
+
+    ctx.strokeStyle = "#3b82f6"; // Z - blue
+    ctx.fillStyle = "#3b82f6";
+    ctx.beginPath();
+    ctx.moveTo(compassCenter.sx, compassCenter.sy);
+    ctx.lineTo(compassCenter.sx - axisLen, compassCenter.sy);
+    ctx.stroke();
+    ctx.fillText("Z", compassCenter.sx - axisLen - 6, compassCenter.sy);
+    ctx.restore();
   }
 
   function updateStats() {
@@ -788,15 +821,17 @@
       byId("game-card").classList.remove("hidden");
       byId("game-board").classList.remove("hidden");
       byId("directions").classList.remove("hidden");
-      byId("cube-canvas").classList.add("hidden");
+      byId("dir-panel-3d").classList.add("hidden");
       byId("depth-controls").classList.add("hidden");
+      byId("cube-canvas").classList.add("hidden");
       render2D();
     } else {
       byId("game-card").classList.remove("hidden");
       byId("game-board").classList.add("hidden");
       byId("directions").classList.add("hidden");
-      byId("cube-canvas").classList.remove("hidden");
+      byId("dir-panel-3d").classList.remove("hidden");
       byId("depth-controls").classList.remove("hidden");
+      byId("cube-canvas").classList.remove("hidden");
       render3D();
     }
     updateStats();
@@ -870,6 +905,14 @@
 
   byId("btn-deep")?.addEventListener("click", function () { makeMove3D("deep"); });
   byId("btn-toward")?.addEventListener("click", function () { makeMove3D("toward"); });
+
+  // 3D direction panel buttons
+  byId("dir-up")?.addEventListener("click", function () { makeMove3D("up"); });
+  byId("dir-down")?.addEventListener("click", function () { makeMove3D("down"); });
+  byId("dir-left")?.addEventListener("click", function () { makeMove3D("left"); });
+  byId("dir-right")?.addEventListener("click", function () { makeMove3D("right"); });
+  byId("dir-deep")?.addEventListener("click", function () { makeMove3D("deep"); });
+  byId("dir-toward")?.addEventListener("click", function () { makeMove3D("toward"); });
 
   byId("mode-2d")?.addEventListener("click", function () {
     state.mode = "2d";
