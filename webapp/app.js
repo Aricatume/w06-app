@@ -589,7 +589,6 @@
   }
 
   function drawTile(x, y, z, val) {
-    const n = state.cubeSize;
     const offset = (n - 1) / 2;
     const half = 0.42;
     const thickness = 0.25;
@@ -673,6 +672,47 @@
     }
   }
 
+  // Отрисовка объёмной сетки между ячейками куба
+  function drawGridLines(n, offset, corner) {
+    ctx.save();
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.3)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+
+    // Линии вдоль оси X (для каждой pary Y,Z)
+    for (let y = 0; y <= n; y++) {
+      for (let z = 0; z <= n; z++) {
+        const p1 = project(-offset - 0.5, y - offset, z - offset);
+        const p2 = project(offset + 0.5, y - offset, z - offset);
+        ctx.moveTo(p1.sx, p1.sy);
+        ctx.lineTo(p2.sx, p2.sy);
+      }
+    }
+
+    // Линии вдоль оси Y (для каждой pary X,Z)
+    for (let x = 0; x <= n; x++) {
+      for (let z = 0; z <= n; z++) {
+        const p1 = project(x - offset, -offset - 0.5, z - offset);
+        const p2 = project(x - offset, offset + 0.5, z - offset);
+        ctx.moveTo(p1.sx, p1.sy);
+        ctx.lineTo(p2.sx, p2.sy);
+      }
+    }
+
+    // Линии вдоль оси Z (для каждой pary X,Y)
+    for (let x = 0; x <= n; x++) {
+      for (let y = 0; y <= n; y++) {
+        const p1 = project(x - offset, y - offset, -offset - 0.5);
+        const p2 = project(x - offset, y - offset, offset + 0.5);
+        ctx.moveTo(p1.sx, p1.sy);
+        ctx.lineTo(p2.sx, p2.sy);
+      }
+    }
+
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function tileColor(val) {
     const map = {
       2: "#e2e8f0", 4: "#cbd5e1", 8: "#fbbf24", 16: "#f59e0b",
@@ -681,46 +721,6 @@
     };
     if (map[val]) return map[val];
     return "#7c3aed";
-  }
-
-  function drawGridLines() {
-    const n = state.cubeSize;
-    const offset = (n - 1) / 2;
-    ctx.save();
-    ctx.strokeStyle = "rgba(148, 163, 184, 0.3)";
-    ctx.lineWidth = 1;
-    ctx.setLineDash([3, 3]);
-    for (let x = 0; x <= n; x++) {
-      for (let y = 0; y <= n; y++) {
-        const p1 = project(x - offset, y - offset, -offset);
-        const p2 = project(x - offset, y - offset, offset);
-        ctx.beginPath();
-        ctx.moveTo(p1.sx, p1.sy);
-        ctx.lineTo(p2.sx, p2.sy);
-        ctx.stroke();
-      }
-    }
-    for (let x = 0; x <= n; x++) {
-      for (let z = 0; z <= n; z++) {
-        const p1 = project(x - offset, -offset, z - offset);
-        const p2 = project(x - offset, offset, z - offset);
-        ctx.beginPath();
-        ctx.moveTo(p1.sx, p1.sy);
-        ctx.lineTo(p2.sx, p2.sy);
-        ctx.stroke();
-      }
-    }
-    for (let y = 0; y <= n; y++) {
-      for (let z = 0; z <= n; z++) {
-        const p1 = project(-offset, y - offset, z - offset);
-        const p2 = project(offset, y - offset, z - offset);
-        ctx.beginPath();
-        ctx.moveTo(p1.sx, p1.sy);
-        ctx.lineTo(p2.sx, p2.sy);
-        ctx.stroke();
-      }
-    }
-    ctx.restore();
   }
 
   function render3D() {
@@ -733,8 +733,6 @@
     const faceColor = "#94a3b8";
 
     const corner = (x, y, z) => project(x - offset, y - offset, z - offset);
-
-    drawGridLines();
 
     drawCubeFace([
       corner(-offset, -offset, -offset),
@@ -777,6 +775,9 @@
       corner(offset, offset, offset),
       corner(-offset, offset, offset)
     ], faceColor, faceAlpha);
+
+    // Отрисовка объёмной сетки между ячейками
+    drawGridLines(n, offset, corner);
 
     for (let x = 0; x < n; x++) {
       for (let y = 0; y < n; y++) {
@@ -859,22 +860,15 @@
     drawAxis(0, 1, 0, "#22c55e", "Y"); // Y - зелёная
     drawAxis(0, 0, 1, "#3b82f6", "Z"); // Z - синяя
 
-    // Camera coordinates display
+    // Отображение координат камеры на экране
     ctx.save();
-    ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
-    ctx.strokeStyle = "rgba(148, 163, 184, 0.4)";
-    ctx.lineWidth = 1;
-    ctx.font = "12px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "bold 14px -apple-system, BlinkMacSystemFont, sans-serif";
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
-    const camX = state.cameraX.toFixed(2);
-    const camY = state.cameraY.toFixed(2);
-    const cubeSize = state.cubeSize;
-    const coordText = "Camera X: " + camX + ", Camera Y: " + camY + ", Cube Size: " + cubeSize;
-    ctx.fillText(coordText, 10, 10);
-    const textWidth = ctx.measureText(coordText).width;
-    ctx.strokeStyle = "rgba(148, 163, 184, 0.4)";
-    ctx.strokeText(coordText, 10, 10);
+    ctx.fillText("Камера X: " + state.cameraY.toFixed(2), 10, 10);
+    ctx.fillText("Камера Y: " + state.cameraX.toFixed(2), 10, 30);
+    ctx.fillText("Размер куба: " + n + "³", 10, 50);
     ctx.restore();
   }
 
