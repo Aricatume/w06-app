@@ -3,6 +3,9 @@
 
   const byId = (id) => document.getElementById(id);
 
+  /* ========================================================================
+     STATE
+     ======================================================================== */
   const state = {
     size: 4,
     board: [],
@@ -12,9 +15,23 @@
     fourChance: 10,
     won: false,
     keepPlaying: false,
-    undoSnapshot: null
+    undoSnapshot: null,
+    mode: "2d",          // "2d" | "3d"
+    cubeSize: 3,         // 2, 3, 4
+    cubeBoard: [],       // 3D array [x][y][z]
+    cubeScore: 0,
+    won3d: false,
+    firstSessionDone: false,
+    cameraY: 0,          // rotation around Y (radians)
+    cameraX: 0.5,        // rotation around X (radians)
+    isDragging: false,
+    lastMouseX: 0,
+    lastMouseY: 0
   };
 
+  /* ========================================================================
+     SPAWN DISTRIBUTION (single source of weights, honest probability string)
+     ======================================================================== */
   function getSpawnDistribution(pool, fourChance) {
     const fc = [0, 10, 25, 50].includes(Number(fourChance)) ? Number(fourChance) : 10;
     if (pool === "warmup") {
@@ -36,6 +53,14 @@
     return [{ value: 2, pct: pct2 }, { value: 4, pct: pct4 }].filter(d => d.pct > 0);
   }
 
+  function spawnFormulaText() {
+    const dist = getSpawnDistribution(state.pool, state.fourChance);
+    return "Распределение спавна: " + dist.map(function (d) { return d.value + " — " + d.pct + "%"; }).join(", ");
+  }
+
+  /* ========================================================================
+     PERSISTENCE (localStorage)
+     ======================================================================== */
   function saveState() {
     localStorage.setItem("2048-state", JSON.stringify(state));
   }
@@ -47,9 +72,13 @@
       const validSizes = [3, 4, 5, 6];
       const validPools = ["classic", "warmup", "large"];
       const validFourChances = [0, 10, 25, 50];
+      const validModes = ["2d", "3d"];
+      const validCubeSizes = [2, 3, 4];
       if (!validSizes.includes(data.size)) throw new Error("Invalid size");
       if (!validPools.includes(data.pool)) throw new Error("Invalid pool");
       if (!validFourChances.includes(data.fourChance)) throw new Error("Invalid fourChance");
+      if (!validModes.includes(data.mode)) throw new Error("Invalid mode");
+      if (!validCubeSizes.includes(data.cubeSize)) throw new Error("Invalid cubeSize");
       if (!Array.isArray(data.board) || data.board.length !== data.size) throw new Error("Invalid board rows");
       for (let r = 0; r < data.size; r++) {
         if (!Array.isArray(data.board[r]) || data.board[r].length !== data.size) throw new Error("Invalid board cols");
@@ -60,14 +89,30 @@
       const hasAnyTile = data.board.flat().some(v => v > 0);
       if (!hasAnyTile) throw new Error("Empty board");
       Object.assign(state, data);
+      if (state.mode === "3d") {
+        if (!Array.isArray(state.cubeBoard) || state.cubeBoard.length !== state.cubeSize) state.cubeBoard = initCubeBoard(state.cubeSize);
+        if (typeof state.cubeScore !== "number") state.cubeScore = 0;
+        if (typeof state.won3d !== "boolean") state.won3d = false;
+        const hasAnyCubeTile = state.cubeBoard.flat().flat().some(v => v > 0);
+        if (!hasAnyCubeTile) {
+          spawnTile3D();
+          spawnTile3D();
+        }
+      }
       byId("select-grid-size").value = data.size;
       byId("select-four-chance").value = data.fourChance;
       byId("select-spawn-pool").value = data.pool;
+      byId("mode-" + data.mode).classList.add("active");
+      byId("mode-" + (data.mode === "2d" ? "3d" : "2d")).classList.remove("active");
+      applyModeUI(data.mode);
     } catch (e) {
       initNewGame(4);
     }
   }
 
+  /* ========================================================================
+     2D GAME LOGIC (existing, preserved)
+     ======================================================================== */
   function initNewGame(size) {
     state.size = size;
     state.board = [];
@@ -84,7 +129,7 @@
     spawnTile();
     spawnTile();
     saveState();
-    render();
+    renderAll();
   }
 
   function spawnTile() {
@@ -109,10 +154,10 @@
     const idx = Math.floor(Math.random() * emptyCells.length);
     const cell = emptyCells[idx];
     state.board[cell.r][cell.c] = chosenValue;
-    byId("spawn-formula").textContent = "Распределение спавна: " + dist.map(d => d.value + " — " + d.pct + "%").join(", ");
+    byId("spawn-formula").textContent = spawnFormulaText();
   }
 
-  function hasValidMoves() {
+  function hasValidMoves2D() {
     for (let r = 0; r < state.size; r++) {
       for (let c = 0; c < state.size - 1; c++) {
         if (state.board[r][c] === state.board[r][c + 1] && state.board[r][c] > 0) return true;
@@ -203,17 +248,19 @@
   }
 
   function makeMove(dir) {
+    if (state.mode === "3d") {
+      makeMove3D(dir);
+      return;
+    }
     const oldBoard = state.board.map(row => row.slice());
     const oldScore = state.score;
     const oldWon = state.won;
     const oldKeepPlaying = state.keepPlaying;
-
     let changed = false;
     if (dir === "left") changed = moveLeft();
     else if (dir === "right") changed = moveRight();
     else if (dir === "up") changed = moveUp();
     else if (dir === "down") changed = moveDown();
-
     if (changed) {
       state.undoSnapshot = { board: oldBoard, score: oldScore, won: oldWon, keepPlaying: oldKeepPlaying };
       state.best = Math.max(state.best, state.score);
@@ -224,32 +271,254 @@
         byId("status-banner").classList.remove("hidden");
         byId("status-text").textContent = "Собрана плитка 2048!";
         byId("btn-continue").classList.remove("hidden");
-      } else if (!hasValidMoves()) {
+      } else if (!hasValidMoves2D()) {
         byId("status-banner").classList.remove("hidden");
         byId("status-text").textContent = "Ходов больше нет";
         byId("btn-continue").classList.add("hidden");
       }
       saveState();
-      render();
+      renderAll();
     }
   }
 
   function undoMove() {
     if (!state.undoSnapshot) return;
     const snap = state.undoSnapshot;
-    for (let r = 0; r < state.size; r++) {
-      state.board[r] = snap.board[r].slice();
+    if (snap.mode === "3d") {
+      state.cubeBoard = JSON.parse(JSON.stringify(snap.board3d));
+      state.cubeScore = snap.score;
+      state.won3d = snap.won;
+    } else {
+      for (let r = 0; r < state.size; r++) {
+        state.board[r] = snap.board[r].slice();
+      }
+      state.score = snap.score;
+      state.won = snap.won;
     }
-    state.score = snap.score;
-    state.won = snap.won;
     state.keepPlaying = snap.keepPlaying;
     state.undoSnapshot = null;
     byId("status-banner").classList.add("hidden");
     saveState();
-    render();
+    renderAll();
   }
 
-  function render() {
+  /* ========================================================================
+     3D CUBE GAME LOGIC
+     ======================================================================== */
+  function initCubeBoard(n) {
+    const b = [];
+    for (let x = 0; x < n; x++) {
+      b[x] = [];
+      for (let y = 0; y < n; y++) {
+        b[x][y] = [];
+        for (let z = 0; z < n; z++) {
+          b[x][y][z] = 0;
+        }
+      }
+    }
+    return b;
+  }
+
+  function initNewGame3D(n) {
+    state.mode = "3d";
+    state.cubeSize = n;
+    state.cubeBoard = initCubeBoard(n);
+    state.cubeScore = 0;
+    state.won3d = false;
+    state.undoSnapshot = null;
+    spawnTile3D();
+    spawnTile3D();
+    saveState();
+    renderAll();
+  }
+
+  function spawnTile3D() {
+    const n = state.cubeSize;
+    const empty = [];
+    for (let x = 0; x < n; x++) {
+      for (let y = 0; y < n; y++) {
+        for (let z = 0; z < n; z++) {
+          if (state.cubeBoard[x][y][z] === 0) empty.push({ x, y, z });
+        }
+      }
+    }
+    if (empty.length === 0) return;
+    const dist = getSpawnDistribution(state.pool, state.fourChance);
+    const roll = Math.random() * 100;
+    let cumulative = 0;
+    let chosenValue = 2;
+    for (const d of dist) {
+      cumulative += d.pct;
+      if (roll <= cumulative) {
+        chosenValue = d.value;
+        break;
+      }
+    }
+    const idx = Math.floor(Math.random() * empty.length);
+    const cell = empty[idx];
+    state.cubeBoard[cell.x][cell.y][cell.z] = chosenValue;
+    byId("spawn-formula").textContent = spawnFormulaText();
+  }
+
+  function slideAndMergeLine3D(line) {
+    const nonZero = line.filter(v => v > 0);
+    let mergedValue = 0;
+    for (let i = 0; i < nonZero.length - 1; i++) {
+      if (nonZero[i] === nonZero[i + 1]) {
+        nonZero[i] = nonZero[i] * 2;
+        mergedValue = nonZero[i];
+        state.cubeScore += mergedValue;
+        nonZero.splice(i + 1, 1);
+      }
+    }
+    while (nonZero.length < line.length) {
+      nonZero.push(0);
+    }
+    return { result: nonZero, mergedValue };
+  }
+
+  function hasValidMoves3D() {
+    const n = state.cubeSize;
+    const b = state.cubeBoard;
+    // empty cell -> valid move
+    for (let x = 0; x < n; x++) {
+      for (let y = 0; y < n; y++) {
+        for (let z = 0; z < n; z++) {
+          if (b[x][y][z] === 0) return true;
+        }
+      }
+    }
+    // equal neighbours along any axis
+    for (let x = 0; x < n; x++) {
+      for (let y = 0; y < n; y++) {
+        for (let z = 0; z < n; z++) {
+          const v = b[x][y][z];
+          if (v === 0) continue;
+          if (x + 1 < n && b[x + 1][y][z] === v) return true;
+          if (y + 1 < n && b[x][y + 1][z] === v) return true;
+          if (z + 1 < n && b[x][y][z + 1] === v) return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /* Shift along X axis: "left" = toward smaller x, "right" = toward larger x */
+  function shiftX(dir) {
+    const n = state.cubeSize;
+    const b = state.cubeBoard;
+    let changed = false;
+    for (let y = 0; y < n; y++) {
+      for (let z = 0; z < n; z++) {
+        const line = [];
+        for (let x = 0; x < n; x++) line.push(b[x][y][z]);
+        const orig = line.slice();
+        let result;
+        if (dir === "left") {
+          result = slideAndMergeLine3D(line).result;
+        } else {
+          const rev = line.slice().reverse();
+          const r = slideAndMergeLine3D(rev);
+          result = r.result.slice().reverse();
+        }
+        for (let x = 0; x < n; x++) {
+          if (b[x][y][z] !== result[x]) changed = true;
+          b[x][y][z] = result[x];
+        }
+      }
+    }
+    return changed;
+  }
+
+  /* Shift along Y axis: "up" = toward smaller y, "down" = toward larger y */
+  function shiftY(dir) {
+    const n = state.cubeSize;
+    const b = state.cubeBoard;
+    let changed = false;
+    for (let x = 0; x < n; x++) {
+      for (let z = 0; z < n; z++) {
+        const line = [];
+        for (let y = 0; y < n; y++) line.push(b[x][y][z]);
+        const orig = line.slice();
+        let result;
+        if (dir === "up") {
+          result = slideAndMergeLine3D(line).result;
+        } else {
+          const rev = line.slice().reverse();
+          const r = slideAndMergeLine3D(rev);
+          result = r.result.slice().reverse();
+        }
+        for (let y = 0; y < n; y++) {
+          if (b[x][y][z] !== result[y]) changed = true;
+          b[x][y][z] = result[y];
+        }
+      }
+    }
+    return changed;
+  }
+
+  /* Shift along Z axis: "deep" = toward smaller z (away from viewer), "toward" = larger z */
+  function shiftZ(dir) {
+    const n = state.cubeSize;
+    const b = state.cubeBoard;
+    let changed = false;
+    for (let x = 0; x < n; x++) {
+      for (let y = 0; y < n; y++) {
+        const line = [];
+        for (let z = 0; z < n; z++) line.push(b[x][y][z]);
+        const orig = line.slice();
+        let result;
+        if (dir === "deep") {
+          result = slideAndMergeLine3D(line).result;
+        } else {
+          const rev = line.slice().reverse();
+          const r = slideAndMergeLine3D(rev);
+          result = r.result.slice().reverse();
+        }
+        for (let z = 0; z < n; z++) {
+          if (b[x][y][z] !== result[z]) changed = true;
+          b[x][y][z] = result[z];
+        }
+      }
+    }
+    return changed;
+  }
+
+  function makeMove3D(dir) {
+    const oldBoard = JSON.parse(JSON.stringify(state.cubeBoard));
+    const oldScore = state.cubeScore;
+    const oldWon = state.won3d;
+    let changed = false;
+    if (dir === "left") changed = shiftX("left");
+    else if (dir === "right") changed = shiftX("right");
+    else if (dir === "up") changed = shiftY("up");
+    else if (dir === "down") changed = shiftY("down");
+    else if (dir === "deep") changed = shiftZ("deep");
+    else if (dir === "toward") changed = shiftZ("toward");
+    if (changed) {
+      state.undoSnapshot = { board3d: oldBoard, score: oldScore, won: oldWon, keepPlaying: state.keepPlaying, mode: "3d", cubeSize: state.cubeSize };
+      state.best = Math.max(state.best, state.cubeScore);
+      spawnTile3D();
+      const maxVal = Math.max(...state.cubeBoard.flat().flat());
+      if (maxVal >= 2048 && !state.won3d) {
+        state.won3d = true;
+        byId("status-banner").classList.remove("hidden");
+        byId("status-text").textContent = "Собрана плитка 2048 в кубе!";
+        byId("btn-continue").classList.remove("hidden");
+      } else if (!hasValidMoves3D()) {
+        byId("status-banner").classList.remove("hidden");
+        byId("status-text").textContent = "Ходов больше нет";
+        byId("btn-continue").classList.add("hidden");
+      }
+      saveState();
+      renderAll();
+    }
+  }
+
+  /* ========================================================================
+     RENDER (2D board + 3D canvas)
+     ======================================================================== */
+  function render2D() {
     const boardEl = byId("game-board");
     boardEl.className = "game-board grid-" + state.size;
     while (boardEl.firstChild) {
@@ -271,9 +540,235 @@
         }
       }
     }
-    byId("score-value").textContent = state.score;
+
+  }
+
+  /* ---- 3D canvas ---- */
+  const canvas = byId("cube-canvas");
+  const ctx = canvas.getContext("2d");
+
+  function project(x, y, z) {
+    const n = state.cubeSize;
+    const offset = (n - 1) / 2;
+    // center coordinates
+    let cx = x - offset;
+    let cy = y - offset;
+    let cz = z - offset;
+    // rotate around Y
+    const cyCos = Math.cos(state.cameraY);
+    const cySin = Math.sin(state.cameraY);
+    const x1 = cx * cyCos - cz * cySin;
+    const z1 = cx * cySin + cz * cyCos;
+    // rotate around X
+    const cxCos = Math.cos(state.cameraX);
+    const cxSin = Math.sin(state.cameraX);
+    const y1 = cy * cxCos - z1 * cxSin;
+    const z2 = cy * cxSin + z1 * cxCos;
+    // perspective
+    const f = 520;
+    const camDist = 7;
+    const depth = z2 + camDist;
+    const scale = f / depth;
+    const cxCanvas = canvas.width / 2;
+    const cyCanvas = canvas.height / 2;
+    return {
+      sx: x1 * scale + cxCanvas,
+      sy: -y1 * scale + cyCanvas,
+      z: z2,
+      scale: scale
+    };
+  }
+
+  function drawCubeFace(verts, color, alpha) {
+    if (verts.length < 3) return;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(verts[0].sx, verts[0].sy);
+    for (let i = 1; i < verts.length; i++) {
+      ctx.lineTo(verts[i].sx, verts[i].sy);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,0.12)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawTile(x, y, z, val) {
+    const n = state.cubeSize;
+    const offset = (n - 1) / 2;
+    const half = 0.42;
+    const p = [];
+    const corners = [
+      { x: -half, y: -half, z: -half },
+      { x: half, y: -half, z: -half },
+      { x: half, y: half, z: -half },
+      { x: -half, y: half, z: -half },
+      { x: -half, y: -half, z: half },
+      { x: half, y: -half, z: half },
+      { x: half, y: half, z: half },
+      { x: -half, y: half, z: half }
+    ];
+    // translate to cell center
+    const cx0 = x - offset;
+    const cy0 = y - offset;
+    const cz0 = z - offset;
+    for (const c of corners) {
+      p.push(project(cx0 + c.x, cy0 + c.y, cz0 + c.z));
+    }
+    // use front face (z = -half side toward camera based on view)
+    const avgZ = (p[0].z + p[1].z + p[2].z + p[3].z) / 4;
+    const col = tileColor(val);
+    const textCol = val >= 4096 ? "#f8fafc" : "#0f172a";
+    // draw tile face as a square projected
+    ctx.save();
+    ctx.globalAlpha = 0.92;
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.moveTo(p[0].sx, p[0].sy);
+    ctx.lineTo(p[1].sx, p[1].sy);
+    ctx.lineTo(p[2].sx, p[2].sy);
+    ctx.lineTo(p[3].sx, p[3].sy);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,0.35)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    // draw number centered on face
+    const cx = (p[0].sx + p[1].sx + p[2].sx + p[3].sx) / 4;
+    const cy = (p[0].sy + p[1].sy + p[2].sy + p[3].sy) / 4;
+    const size = Math.max(12, Math.min(40, 26 * p[0].scale));
+    ctx.fillStyle = textCol;
+    ctx.font = "bold " + size + "px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(String(val), cx, cy);
+    // thickness: draw bottom edges
+    ctx.restore();
+    // draw depth edges (from front face to back face) — subtle thickness
+    ctx.save();
+    ctx.strokeStyle = "rgba(0,0,0,0.35)";
+    ctx.lineWidth = 1.5;
+    const front = [0, 1, 2, 3];
+    const back = [4, 5, 6, 7];
+    for (let i = 0; i < 4; i++) {
+      ctx.beginPath();
+      ctx.moveTo(p[front[i]].sx, p[front[i]].sy);
+      ctx.lineTo(p[back[i]].sx, p[back[i]].sy);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function tileColor(val) {
+    const map = {
+      2: "#e2e8f0", 4: "#cbd5e1", 8: "#fbbf24", 16: "#f59e0b",
+      32: "#fb923c", 64: "#fca5a5", 128: "#fde047", 256: "#facc15",
+      512: "#bef264", 1024: "#7dd3fc", 2048: "#d8b4fe"
+    };
+    if (map[val]) return map[val];
+    return "#7c3aed"; // 4096+
+  }
+
+  function render3D() {
+    const n = state.cubeSize;
+    const b = state.cubeBoard;
+    const offset = (n - 1) / 2;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // draw cube faces (semi-transparent wireframe-ish shells)
+    const faceAlpha = 0.08;
+    const faceColor = "#94a3b8";
+
+    // helper to project a corner of the outer cube
+    const corner = (x, y, z) => project(x - offset, y - offset, z - offset);
+
+    // Bottom face (z = -offset)
+    drawCubeFace([
+      corner(-offset, -offset, -offset),
+      corner(offset, -offset, -offset),
+      corner(offset, offset, -offset),
+      corner(-offset, offset, -offset)
+    ], faceColor, faceAlpha);
+    // Top face (z = +offset)
+    drawCubeFace([
+      corner(-offset, -offset, offset),
+      corner(offset, -offset, offset),
+      corner(offset, offset, offset),
+      corner(-offset, offset, offset)
+    ], faceColor, faceAlpha);
+    // Left face (x = -offset)
+    drawCubeFace([
+      corner(-offset, -offset, -offset),
+      corner(-offset, offset, -offset),
+      corner(-offset, offset, offset),
+      corner(-offset, -offset, offset)
+    ], faceColor, faceAlpha);
+    // Right face (x = +offset)
+    drawCubeFace([
+      corner(offset, -offset, -offset),
+      corner(offset, offset, -offset),
+      corner(offset, offset, offset),
+      corner(offset, -offset, offset)
+    ], faceColor, faceAlpha);
+    // Front face (y = -offset)
+    drawCubeFace([
+      corner(-offset, -offset, -offset),
+      corner(offset, -offset, -offset),
+      corner(offset, -offset, offset),
+      corner(-offset, -offset, offset)
+    ], faceColor, faceAlpha);
+    // Back face (y = +offset)
+    drawCubeFace([
+      corner(-offset, offset, -offset),
+      corner(offset, offset, -offset),
+      corner(offset, offset, offset),
+      corner(-offset, offset, offset)
+    ], faceColor, faceAlpha);
+
+    // draw tiles
+    for (let x = 0; x < n; x++) {
+      for (let y = 0; y < n; y++) {
+        for (let z = 0; z < n; z++) {
+          const val = b[x][y][z];
+          if (val > 0) {
+            drawTile(x, y, z, val);
+          }
+        }
+      }
+    }
+
+    // Z-layer labels on canvas (no DOM text) — compact slices
+    ctx.save();
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "12px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    const labels = ["Вглубь", "Средний", "На себя"];
+    for (let z = 0; z < n; z++) {
+      const p = project(-offset - 0.6, 0, z - offset);
+      ctx.fillStyle = z === 0 ? "#f8fafc" : "#94a3b8";
+      ctx.fillText(labels[z] || ("Z" + (z + 1)), p.sx + 10, p.sy - 10);
+    }
+    ctx.restore();
+
+    // score overlay on canvas
+    ctx.save();
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "bold 16px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.textAlign = "right";
+    ctx.textBaseline = "top";
+    ctx.fillText("Счёт: " + state.cubeScore, canvas.width - 12, 10);
+    ctx.restore();
+  }
+
+  function updateStats() {
+    const maxVal = state.mode === "2d" ? Math.max(...state.board.flat()) : (state.cubeBoard.length ? Math.max(...state.cubeBoard.flat().flat()) : 0);
+    byId("score-value").textContent = state.mode === "2d" ? state.score : state.cubeScore;
     byId("best-value").textContent = state.best;
-    const maxVal = Math.max(...state.board.flat());
     if (maxVal >= 2048 || state.pool === "large") {
       byId("stage-badge").textContent = "S10+ Мастер комбинаторики";
     } else if (maxVal >= 128 || state.size !== 4 || state.pool !== "classic") {
@@ -283,18 +778,86 @@
     }
   }
 
+  function renderAll() {
+    byId("spawn-formula").textContent = spawnFormulaText();
+    if (state.mode === "2d") {
+      byId("game-card").classList.remove("hidden");
+      byId("game-board").classList.remove("hidden");
+      byId("directions").classList.remove("hidden");
+      byId("cube-canvas").classList.add("hidden");
+      byId("depth-controls").classList.add("hidden");
+      render2D();
+    } else {
+      byId("game-card").classList.remove("hidden");
+      byId("game-board").classList.add("hidden");
+      byId("directions").classList.add("hidden");
+      byId("cube-canvas").classList.remove("hidden");
+      byId("depth-controls").classList.remove("hidden");
+      render3D();
+    }
+    updateStats();
+    updateModeButtons();
+  }
+
+  function updateModeButtons() {
+    byId("mode-2d").classList.toggle("active", state.mode === "2d");
+    byId("mode-3d").classList.toggle("active", state.mode === "3d");
+  }
+
+  function applyModeUI(mode) {
+    if (mode === "3d") {
+      byId("mode-3d").classList.add("active");
+      byId("mode-2d").classList.remove("active");
+      byId("cube-canvas").classList.remove("hidden");
+      byId("depth-controls").classList.remove("hidden");
+    } else {
+      byId("mode-2d").classList.add("active");
+      byId("mode-3d").classList.remove("active");
+      byId("cube-canvas").classList.add("hidden");
+      byId("depth-controls").classList.add("hidden");
+    }
+  }
+
+  /* ========================================================================
+     FIRST SESSION (2 steps, plain language, no party reset)
+     ======================================================================== */
+  function showFirstSession() {
+    byId("cos-first-session").classList.remove("hidden");
+    byId("cos-fs-step-1").classList.remove("hidden");
+    byId("cos-fs-step-2").classList.add("hidden");
+  }
+
+  function hideFirstSession() {
+    byId("cos-first-session").classList.add("hidden");
+  }
+
+
+  function switchTo3D() {
+    if (state.cubeBoard.length === 0) {
+      initNewGame3D(state.cubeSize);
+    } else {
+      state.mode = "3d";
+      saveState();
+      renderAll();
+    }
+  }
+
+  /* ========================================================================
+     EVENT LISTENERS (no inline handlers, addEventListener only)
+     ======================================================================== */
   byId("select-grid-size")?.addEventListener("change", function () {
+    state.mode = "2d";
     initNewGame(Number(this.value));
   });
 
   byId("select-four-chance")?.addEventListener("change", function () {
     state.fourChance = Number(this.value);
-    byId("spawn-formula").textContent = "Распределение спавна: " + getSpawnDistribution(state.pool, state.fourChance).map(d => d.value + " — " + d.pct + "%").join(", ");
+    byId("spawn-formula").textContent = spawnFormulaText();
   });
 
   byId("select-spawn-pool")?.addEventListener("change", function () {
     state.pool = this.value;
-    byId("spawn-formula").textContent = "Распределение спавна: " + getSpawnDistribution(state.pool, state.fourChance).map(d => d.value + " — " + d.pct + "%").join(", ");
+    byId("spawn-formula").textContent = spawnFormulaText();
   });
 
   byId("btn-up")?.addEventListener("click", function () { makeMove("up"); });
@@ -302,9 +865,31 @@
   byId("btn-left")?.addEventListener("click", function () { makeMove("left"); });
   byId("btn-right")?.addEventListener("click", function () { makeMove("right"); });
 
+  byId("btn-deep")?.addEventListener("click", function () { makeMove3D("deep"); });
+  byId("btn-toward")?.addEventListener("click", function () { makeMove3D("toward"); });
+
+  byId("mode-2d")?.addEventListener("click", function () {
+    state.mode = "2d";
+    saveState();
+    renderAll();
+  });
+  byId("mode-3d")?.addEventListener("click", function () {
+    if (state.mode !== "3d" && state.cubeBoard.length === 0) {
+      initNewGame3D(state.cubeSize);
+    } else {
+      state.mode = "3d";
+      saveState();
+      renderAll();
+    }
+  });
+
   byId("btn-new-game")?.addEventListener("click", function () {
     byId("status-banner").classList.add("hidden");
-    initNewGame(state.size);
+    if (state.mode === "3d") {
+      initNewGame3D(state.cubeSize);
+    } else {
+      initNewGame(state.size);
+    }
   });
 
   byId("btn-undo")?.addEventListener("click", function () {
@@ -312,13 +897,17 @@
   });
 
   byId("btn-continue")?.addEventListener("click", function () {
-    state.keepPlaying = true;
+    if (state.mode === "3d") {
+      state.won3d = false;
+      state.keepPlaying = true;
+    } else {
+      state.keepPlaying = true;
+    }
     byId("status-banner").classList.add("hidden");
   });
 
   byId("btn-open-guide")?.addEventListener("click", function () {
-    byId("guide-step-1").classList.remove("hidden");
-    byId("guide-step-2").classList.add("hidden");
+    byId("guide-card").classList.remove("hidden");
   });
 
   byId("btn-guide-next")?.addEventListener("click", function () {
@@ -330,35 +919,103 @@
     byId("guide-card").classList.add("hidden");
   });
 
-  document.addEventListener("keydown", function (e) {
-    if (e.target.tagName === "SELECT" || e.target.tagName === "INPUT") return;
-    if (e.key === "ArrowUp" || e.key === "w") { e.preventDefault(); makeMove("up"); }
-    else if (e.key === "ArrowDown" || e.key === "s") { e.preventDefault(); makeMove("down"); }
-    else if (e.key === "ArrowLeft" || e.key === "a") { e.preventDefault(); makeMove("left"); }
-    else if (e.key === "ArrowRight" || e.key === "d") { e.preventDefault(); makeMove("right"); }
+  /* First Session buttons */
+  byId("btn-fs-next")?.addEventListener("click", function () {
+    byId("cos-fs-step-1").classList.add("hidden");
+    byId("cos-fs-step-2").classList.remove("hidden");
   });
 
-  let touchStartX = 0;
-  let touchStartY = 0;
+  byId("btn-fs-close")?.addEventListener("click", function () {
+    state.firstSessionDone = true;
+    saveState();
+    hideFirstSession();
+    switchTo3D();
+  });
+
+  /* Keyboard: 2D arrows/WASD + 3D Q/E depth */
+  document.addEventListener("keydown", function (e) {
+    if (e.target.tagName === "SELECT" || e.target.tagName === "INPUT") return;
+    const key = e.key.toLowerCase();
+    if (key === "arrowup" || key === "w") { e.preventDefault(); makeMove("up"); }
+    else if (key === "arrowdown" || key === "s") { e.preventDefault(); makeMove("down"); }
+    else if (key === "arrowleft" || key === "a") { e.preventDefault(); makeMove("left"); }
+    else if (key === "arrowright" || key === "d") { e.preventDefault(); makeMove("right"); }
+    else if (key === "q") { e.preventDefault(); if (state.mode === "3d") { makeMove("deep"); } }
+    else if (key === "e") { e.preventDefault(); if (state.mode === "3d") { makeMove("toward"); } }
+  });
+
+  /* Canvas drag rotation (mouse + touch) */
+  canvas.addEventListener("mousedown", function (e) {
+    state.isDragging = true;
+    state.lastMouseX = e.clientX;
+    state.lastMouseY = e.clientY;
+  });
+  window.addEventListener("mouseup", function () {
+    state.isDragging = false;
+  });
+  window.addEventListener("mousemove", function (e) {
+    if (!state.isDragging) return;
+    const dx = e.clientX - state.lastMouseX;
+    const dy = e.clientY - state.lastMouseY;
+    state.cameraY += dx * 0.008;
+    state.cameraX += dy * 0.008;
+    // clamp vertical rotation
+    if (state.cameraX < -1.2) state.cameraX = -1.2;
+    if (state.cameraX > 1.2) state.cameraX = 1.2;
+    state.lastMouseX = e.clientX;
+    state.lastMouseY = e.clientY;
+    if (state.mode === "3d") render3D();
+  });
+
+  canvas.addEventListener("touchstart", function (e) {
+    state.isDragging = true;
+    state.lastMouseX = e.touches[0].clientX;
+    state.lastMouseY = e.touches[0].clientY;
+  });
+  canvas.addEventListener("touchmove", function (e) {
+    if (!state.isDragging) return;
+    const dx = e.touches[0].clientX - state.lastMouseX;
+    const dy = e.touches[0].clientY - state.lastMouseY;
+    state.cameraY += dx * 0.008;
+    state.cameraX += dy * 0.008;
+    if (state.cameraX < -1.2) state.cameraX = -1.2;
+    if (state.cameraX > 1.2) state.cameraX = 1.2;
+    state.lastMouseX = e.touches[0].clientX;
+    state.lastMouseY = e.touches[0].clientY;
+    if (state.mode === "3d") render3D();
+  });
+  canvas.addEventListener("touchend", function () {
+    state.isDragging = false;
+  });
+
+  /* 2D touch swipe on board */
   byId("game-board")?.addEventListener("touchstart", function (e) {
     const touch = e.touches[0];
-    touchStartX = touch.clientX;
-    touchStartY = touch.clientY;
+    state.lastMouseX = touch.clientX;
+    state.lastMouseY = touch.clientY;
   });
   byId("game-board")?.addEventListener("touchend", function (e) {
     const touch = e.changedTouches[0];
-    const dx = touch.clientX - touchStartX;
-    const dy = touch.clientY - touchStartY;
+    const dx = touch.clientX - state.lastMouseX;
+    const dy = touch.clientY - state.lastMouseY;
     if (Math.abs(dx) > 24 || Math.abs(dy) > 24) {
       if (Math.abs(dx) > Math.abs(dy)) {
-        if (dx > 0) makeMove("right");
-        else makeMove("left");
+        if (dx > 0) makeMove("right"); else makeMove("left");
       } else {
-        if (dy > 0) makeMove("down");
-        else makeMove("up");
+        if (dy > 0) makeMove("down"); else makeMove("up");
       }
     }
   });
 
+  /* ========================================================================
+     BOOT
+     ======================================================================== */
   loadState();
+  // render once after load; first session shown inside loadState path if needed
+  if (state.firstSessionDone) {
+    renderAll();
+  } else {
+    renderAll();
+    showFirstSession();
+  }
 })();

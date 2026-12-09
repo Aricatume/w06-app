@@ -11,9 +11,27 @@
   <main class="shell">
     <header class="header">
       <span class="brand">2048</span>
+      <div class="mode-switch" role="radiogroup" aria-label="Режим игры">
+        <button id="mode-2d" type="button" data-mode="2d" class="mode-btn active">2D Доска</button>
+        <button id="mode-3d" type="button" data-mode="3d" class="mode-btn">3D Куб</button>
+      </div>
       <button id="btn-open-guide" class="btn-guide" type="button">Гид</button>
     </header>
-    <section id="guide-card">
+
+    <section id="cos-first-session">
+      <div id="cos-fs-step-1">
+        <h2>Один свайп соединяет пару</h2>
+        <p>Две одинаковые плитки сталкиваются и сливаются в одну. Проведи пальцем навстречу.</p>
+        <button id="btn-fs-next" class="btn primary" type="button">Попробовать шаг 2</button>
+      </div>
+      <div id="cos-fs-step-2" class="hidden">
+        <h2>Сдвиг по глубине куба</h2>
+        <p>В 3D-режиме плитки двигаются ещё и по глубине: клавиша Q — вглубь от себя, E — на себя. Аналогично работают экранные кнопки «Вглубь ⬈» и «На себя ⬋».</p>
+        <button id="btn-fs-close" class="btn primary" type="button">Начать партию</button>
+      </div>
+    </section>
+
+    <section id="guide-card" class="hidden">
       <div id="guide-step-1">
         <h2>Один свайп соединяет пару</h2>
         <p>Свайпните в любом направлении: одинаковые числа складываются, свободные клетки заполняются.</p>
@@ -78,7 +96,12 @@
         <div class="cell-empty"></div>
         <div class="cell-empty"></div>
       </div>
-      <div class="directions">
+      <canvas id="cube-canvas" width="700" height="560" class="hidden"></canvas>
+      <div id="depth-controls" class="depth-controls hidden">
+        <button id="btn-deep" type="button">Вглубь ⬈</button>
+        <button id="btn-toward" type="button">На себя ⬋</button>
+      </div>
+      <div id="directions" class="directions">
         <button id="btn-up" class="btn direction-btn" type="button">↑</button>
         <button id="btn-left" class="btn direction-btn" type="button">←</button>
         <button id="btn-down" class="btn direction-btn" type="button">↓</button>
