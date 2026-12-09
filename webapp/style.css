@@ -93,6 +93,8 @@ button, select { background: #1e293b; color: #f8fafc; border: 1px solid rgba(148
 .dir-panel button { font-size: 12px; padding: 6px 10px; border-radius: 8px; background: #1e293b; color: #f8fafc; border: 1px solid rgba(148, 163, 184, 0.35); cursor: pointer; }
 .dir-panel button:hover { background: rgba(255,255,255,0.06); }
 .dir-panel button.active { background: #1d4ed8; color: #ffffff; border-color: #2563eb; }
+#btn-cam-reset { font-size: 12px; padding: 6px 10px; border-radius: 8px; background: #1e293b; color: #f8fafc; border: 1px solid rgba(148, 163, 184, 0.35); cursor: pointer; }
+#btn-cam-reset:hover { background: rgba(255,255,255,0.06); }
 
 /* ---- First Session ---- */
 #cos-first-session { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px; margin-bottom: 10px; text-align: center; }

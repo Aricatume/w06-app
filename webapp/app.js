@@ -914,6 +914,13 @@
   byId("dir-deep")?.addEventListener("click", function () { makeMove3D("deep"); });
   byId("dir-toward")?.addEventListener("click", function () { makeMove3D("toward"); });
 
+  byId("btn-cam-reset")?.addEventListener("click", function () {
+    state.cameraY = 0;
+    state.cameraX = 0.5;
+    saveState();
+    render3D();
+  });
+
   byId("mode-2d")?.addEventListener("click", function () {
     state.mode = "2d";
     saveState();
