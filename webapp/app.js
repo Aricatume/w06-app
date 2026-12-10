@@ -26,8 +26,314 @@
     cameraX: 0.5,        // rotation around X (radians)
     isDragging: false,
     lastMouseX: 0,
-    lastMouseY: 0
+    lastMouseY: 0,
+    // Effects system state
+    firstSeenNumbers: new Set(),
+    lastMergeValue: 0,
+    comboCount: 0,
+    tributeShown: new Set(),
+    tributeDismissed: false
   };
+
+  /* ========================================================================
+     EFFECTS SYSTEM (particles, screen shake, combo, tribute banner)
+     ======================================================================== */
+
+  // Particle system on canvas overlay
+  const effectsCanvas = document.createElement("canvas");
+  effectsCanvas.id = "effects-canvas";
+  effectsCanvas.style.cssText = "position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:9999;";
+  document.body.appendChild(effectsCanvas);
+  const effectsCtx = effectsCanvas.getContext("2d");
+
+  function resizeEffectsCanvas() {
+    effectsCanvas.width = window.innerWidth;
+    effectsCanvas.height = window.innerHeight;
+  }
+  window.addEventListener("resize", resizeEffectsCanvas);
+  resizeEffectsCanvas();
+
+  const particles = [];
+
+  function spawnParticles(x, y, color, count, intensity) {
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = (0.5 + Math.random() * 1.5) * intensity;
+      particles.push({
+        x: x,
+        y: y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 2 * intensity,
+        life: 1.0,
+        decay: 0.015 + Math.random() * 0.01,
+        size: 3 + Math.random() * 5 * intensity,
+        color: color,
+        gravity: 0.15 * intensity
+      });
+    }
+  }
+
+  function updateParticles() {
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += p.gravity;
+      p.life -= p.decay;
+      if (p.life <= 0) {
+        particles.splice(i, 1);
+      }
+    }
+  }
+
+  function drawParticles() {
+    effectsCtx.clearRect(0, 0, effectsCanvas.width, effectsCanvas.height);
+    for (const p of particles) {
+      const alpha = Math.max(0, p.life);
+      effectsCtx.globalAlpha = alpha;
+      effectsCtx.fillStyle = p.color;
+      effectsCtx.beginPath();
+      effectsCtx.arc(p.x, p.y, Math.max(1, p.size * alpha), 0, Math.PI * 2);
+      effectsCtx.fill();
+    }
+    effectsCtx.globalAlpha = 1.0;
+  }
+
+  function animateParticles() {
+    updateParticles();
+    drawParticles();
+    if (particles.length > 0) {
+      requestAnimationFrame(animateParticles);
+    }
+  }
+
+  function triggerParticles(x, y, color, count, intensity) {
+    spawnParticles(x, y, color, count, intensity);
+    if (particles.length > 0) {
+      animateParticles();
+    }
+  }
+
+  // Screen shake via CSS transform on main container
+  function screenShake(intensity, duration) {
+    const shell = document.querySelector(".shell");
+    if (!shell) return;
+    const start = performance.now();
+    function shakeFrame(now) {
+      const elapsed = now - start;
+      const progress = Math.min(1, elapsed / duration);
+      const currentIntensity = intensity * (1 - progress);
+      const offsetX = (Math.random() - 0.5) * currentIntensity * 2;
+      const offsetY = (Math.random() - 0.5) * currentIntensity * 2;
+      shell.style.transform = `translate(${offsetX}px, ${offsetY}px)`;
+      if (progress < 1) {
+        requestAnimationFrame(shakeFrame);
+      } else {
+        shell.style.transform = "";
+      }
+    }
+    requestAnimationFrame(shakeFrame);
+  }
+
+  // Get tile color for particles
+  function getTileColor(val) {
+    const map = {
+      2: "#e2e8f0", 4: "#cbd5e1", 8: "#fbbf24", 16: "#f59e0b",
+      32: "#fb923c", 64: "#fca5a5", 128: "#fde047", 256: "#facc15",
+      512: "#bef264", 1024: "#7dd3fc", 2048: "#d8b4fe"
+    };
+    return map[val] || "#7c3aed";
+  }
+
+  // First Appearance Effect
+  function triggerFirstAppearance(value, centerX, centerY) {
+    if (state.firstSeenNumbers.has(value)) return;
+    state.firstSeenNumbers.add(value);
+    const color = getTileColor(value);
+    const intensity = 1.0 + Math.log2(value / 4) * 0.3;
+    triggerParticles(centerX, centerY, color, Math.floor(20 * intensity), intensity);
+    screenShake(3 * intensity, 300);
+  }
+
+  // Chain Merge Combo
+  function triggerComboEffect(mergedValue, centerX, centerY) {
+    const chainValues = [4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048];
+    const currentIndex = chainValues.indexOf(mergedValue);
+    const lastIndex = chainValues.indexOf(state.lastMergeValue);
+
+    if (currentIndex > 0 && lastIndex === currentIndex - 1) {
+      state.comboCount++;
+    } else {
+      state.comboCount = 1;
+    }
+    state.lastMergeValue = mergedValue;
+
+    if (state.comboCount >= 2) {
+      const color = getTileColor(mergedValue);
+      const intensity = 1.0 + state.comboCount * 0.4;
+      const particleCount = Math.floor(15 * intensity);
+      triggerParticles(centerX, centerY, color, particleCount, intensity);
+      screenShake(2 * intensity, 250);
+
+      // Show combo indicator
+      showComboIndicator(state.comboCount, centerX, centerY);
+
+      // Full chain to 2048 = Wow effect
+      if (mergedValue === 2048 && state.comboCount >= chainValues.length - 1) {
+        triggerWowEffect(centerX, centerY);
+      }
+    } else {
+      // Chain broken, reset combo
+      state.comboCount = 1;
+    }
+  }
+
+  function showComboIndicator(count, x, y) {
+    // Remove existing combo indicator
+    const existing = document.getElementById("combo-indicator");
+    if (existing) existing.remove();
+
+    const indicator = document.createElement("div");
+    indicator.id = "combo-indicator";
+    indicator.textContent = `${count}x COMBO`;
+    indicator.style.cssText = `
+      position: fixed;
+      left: ${x}px;
+      top: ${y - 40}px;
+      transform: translateX(-50%) scale(0.5);
+      color: #fbbf24;
+      font-weight: 800;
+      font-size: ${18 + count * 2}px;
+      text-shadow: 0 0 8px #fbbf24, 0 0 16px #f59e0b;
+      pointer-events: none;
+      z-index: 10000;
+      transition: transform 150ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 300ms ease;
+    `;
+    document.body.appendChild(indicator);
+    requestAnimationFrame(() => {
+      indicator.style.transform = "translateX(-50%) scale(1)";
+    });
+    setTimeout(() => {
+      indicator.style.opacity = "0";
+      indicator.style.transform = "translateX(-50%) scale(0.8)";
+      setTimeout(() => indicator.remove(), 300);
+    }, 800);
+  }
+
+  function triggerWowEffect(x, y) {
+    // Maximum salute + screen wave
+    const colors = ["#fbbf24", "#f59e0b", "#fb923c", "#fca5a5", "#fde047", "#7dd3fc", "#d8b4fe"];
+    for (const color of colors) {
+      triggerParticles(x, y, color, 30, 2.5);
+    }
+    screenShake(12, 800);
+
+    // Screen wave effect
+    const shell = document.querySelector(".shell");
+    if (shell) {
+      shell.style.animation = "screen-wave 800ms ease-out";
+      setTimeout(() => { shell.style.animation = ""; }, 800);
+    }
+  }
+
+  // Tribute Banner
+  function checkTributeBanner(maxValue) {
+    if (state.tributeDismissed) return;
+    const triggers = [1024, 2048];
+    for (const val of triggers) {
+      if (maxValue >= val && !state.tributeShown.has(val)) {
+        state.tributeShown.add(val);
+        showTributeBanner(val);
+        break;
+      }
+    }
+  }
+
+  function showTributeBanner(value) {
+    // Remove existing banner
+    const existing = document.getElementById("tribute-banner");
+    if (existing) existing.remove();
+
+    const banner = document.createElement("div");
+    banner.id = "tribute-banner";
+    banner.style.cssText = `
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: linear-gradient(90deg, #1e293b, #0f172a);
+      border-top: 1px solid #334155;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 10001;
+      box-shadow: 0 -4px 20px rgba(0,0,0,0.4);
+      animation: slide-up 300ms ease-out;
+    `;
+    banner.innerHTML = `
+      <span style="color: #e2e8f0; font-size: 14px;">Нравится 2048? Поддержи разработку — любой вклад помогает!</span>
+      <button id="tribute-close" style="
+        background: transparent;
+        border: 1px solid #475569;
+        color: #94a3b8;
+        width: 28px;
+        height: 28px;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 18px;
+        line-height: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: background 150ms, border-color 150ms, color 150ms;
+      ">×</button>
+    `;
+    document.body.appendChild(banner);
+
+    // Add slide-up animation if not exists
+    if (!document.getElementById("tribute-style")) {
+      const style = document.createElement("style");
+      style.id = "tribute-style";
+      style.textContent = `
+        @keyframes slide-up {
+          from { transform: translateY(100%); opacity: 0; }
+          to { transform: translateY(0); opacity: 1; }
+        }
+        @keyframes screen-wave {
+          0% { transform: scale(1); }
+          25% { transform: scale(1.02) rotate(0.5deg); }
+          50% { transform: scale(0.98) rotate(-0.5deg); }
+          75% { transform: scale(1.01) rotate(0.3deg); }
+          100% { transform: scale(1); }
+        }
+        #tribute-close:hover { background: #334155; border-color: #64748b; color: #f8fafc; }
+        #tribute-close:active { transform: scale(0.95); }
+      `;
+      document.head.appendChild(style);
+    }
+
+    document.getElementById("tribute-close").addEventListener("click", () => {
+      state.tributeDismissed = true;
+      banner.style.animation = "slide-up 300ms ease-in reverse";
+      setTimeout(() => banner.remove(), 300);
+    });
+  }
+
+  // Reset effects state on new game
+  function resetEffectsState() {
+    state.firstSeenNumbers.clear();
+    state.lastMergeValue = 0;
+    state.comboCount = 0;
+    state.tributeShown.clear();
+    state.tributeDismissed = false;
+    particles.length = 0;
+    effectsCtx.clearRect(0, 0, effectsCanvas.width, effectsCanvas.height);
+    const existingBanner = document.getElementById("tribute-banner");
+    if (existingBanner) existingBanner.remove();
+    const existingCombo = document.getElementById("combo-indicator");
+    if (existingCombo) existingCombo.remove();
+  }
 
   /* ========================================================================
      SPAWN DISTRIBUTION (single source of weights, honest probability string)
@@ -126,6 +432,7 @@
     state.won = false;
     state.keepPlaying = false;
     state.undoSnapshot = null;
+    resetEffectsState();
     spawnTile();
     spawnTile();
     saveState();
@@ -173,63 +480,70 @@
 
   function slideAndMergeLine(line) {
     const nonZero = line.filter(v => v > 0);
-    let mergedValue = 0;
+    const mergedValues = [];
     for (let i = 0; i < nonZero.length - 1; i++) {
       if (nonZero[i] === nonZero[i + 1]) {
         nonZero[i] = nonZero[i] * 2;
-        mergedValue = nonZero[i];
-        state.score += mergedValue;
+        mergedValues.push(nonZero[i]);
+        state.score += nonZero[i];
         nonZero.splice(i + 1, 1);
       }
     }
     while (nonZero.length < state.size) {
       nonZero.push(0);
     }
-    return { result: nonZero, mergedValue };
+    return { result: nonZero, mergedValues };
   }
 
   function moveLeft() {
     let changed = false;
+    const allMergedValues = [];
     for (let r = 0; r < state.size; r++) {
       const orig = state.board[r].slice();
-      const { result } = slideAndMergeLine(state.board[r]);
+      const { result, mergedValues } = slideAndMergeLine(state.board[r]);
       state.board[r] = result;
       if (orig.join(",") !== state.board[r].join(",")) changed = true;
+      allMergedValues.push(...mergedValues);
     }
-    return changed;
+    return { changed, mergedValues: allMergedValues };
   }
 
   function moveRight() {
     let changed = false;
+    const allMergedValues = [];
     for (let r = 0; r < state.size; r++) {
       const orig = state.board[r].slice();
       const reversed = state.board[r].slice().reverse();
-      const { result } = slideAndMergeLine(reversed);
+      const { result, mergedValues } = slideAndMergeLine(reversed);
       state.board[r] = result.slice().reverse();
       if (orig.join(",") !== state.board[r].join(",")) changed = true;
+      allMergedValues.push(...mergedValues);
     }
-    return changed;
+    return { changed, mergedValues: allMergedValues };
   }
 
   function moveUp() {
     let changed = false;
+    const allMergedValues = [];
     for (let c = 0; c < state.size; c++) {
       const column = [];
       for (let r = 0; r < state.size; r++) {
         column.push(state.board[r][c]);
       }
       const orig = column.slice();
-      const { result } = slideAndMergeLine(column);
+      const { result, mergedValues } = slideAndMergeLine(column);
       for (let r = 0; r < state.size; r++) {
         state.board[r][c] = result[r];
       }
       if (orig.join(",") !== result.join(",")) changed = true;
+      allMergedValues.push(...mergedValues);
     }
-    return changed;
+    return { changed, mergedValues: allMergedValues };
   }
 
   function moveDown() {
     let changed = false;
+    const allMergedValues = [];
     for (let c = 0; c < state.size; c++) {
       const column = [];
       for (let r = 0; r < state.size; r++) {
@@ -237,14 +551,15 @@
       }
       const orig = column.slice();
       const reversed = column.slice().reverse();
-      const { result } = slideAndMergeLine(reversed);
+      const { result, mergedValues } = slideAndMergeLine(reversed);
       const final = result.slice().reverse();
       for (let r = 0; r < state.size; r++) {
         state.board[r][c] = final[r];
       }
       if (orig.join(",") !== final.join(",")) changed = true;
+      allMergedValues.push(...mergedValues);
     }
-    return changed;
+    return { changed, mergedValues: allMergedValues };
   }
 
   function makeMove(dir) {
@@ -256,16 +571,27 @@
     const oldScore = state.score;
     const oldWon = state.won;
     const oldKeepPlaying = state.keepPlaying;
-    let changed = false;
-    if (dir === "left") changed = moveLeft();
-    else if (dir === "right") changed = moveRight();
-    else if (dir === "up") changed = moveUp();
-    else if (dir === "down") changed = moveDown();
-    if (changed) {
+    let moveResult = { changed: false, mergedValues: [] };
+    if (dir === "left") moveResult = moveLeft();
+    else if (dir === "right") moveResult = moveRight();
+    else if (dir === "up") moveResult = moveUp();
+    else if (dir === "down") moveResult = moveDown();
+    if (moveResult.changed) {
       state.undoSnapshot = { board: oldBoard, score: oldScore, won: oldWon, keepPlaying: oldKeepPlaying };
       state.best = Math.max(state.best, state.score);
+
+      // Trigger merge effects for each merged value
+      const boardRect = byId("game-board").getBoundingClientRect();
+      const centerX = boardRect.left + boardRect.width / 2;
+      const centerY = boardRect.top + boardRect.height / 2;
+      for (const mergedValue of moveResult.mergedValues) {
+        triggerFirstAppearance(mergedValue, centerX, centerY);
+        triggerComboEffect(mergedValue, centerX, centerY);
+      }
+
       spawnTile();
       const maxVal = Math.max(...state.board.flat());
+      checkTributeBanner(maxVal);
       if (maxVal >= 2048 && !state.won && !state.keepPlaying) {
         state.won = true;
         byId("status-banner").classList.remove("hidden");
@@ -326,6 +652,7 @@
     state.cubeScore = 0;
     state.won3d = false;
     state.undoSnapshot = null;
+    resetEffectsState();
     spawnTile3D();
     spawnTile3D();
     saveState();
@@ -362,19 +689,19 @@
 
   function slideAndMergeLine3D(line) {
     const nonZero = line.filter(v => v > 0);
-    let mergedValue = 0;
+    const mergedValues = [];
     for (let i = 0; i < nonZero.length - 1; i++) {
       if (nonZero[i] === nonZero[i + 1]) {
         nonZero[i] = nonZero[i] * 2;
-        mergedValue = nonZero[i];
-        state.cubeScore += mergedValue;
+        mergedValues.push(nonZero[i]);
+        state.cubeScore += nonZero[i];
         nonZero.splice(i + 1, 1);
       }
     }
     while (nonZero.length < line.length) {
       nonZero.push(0);
     }
-    return { result: nonZero, mergedValue };
+    return { result: nonZero, mergedValues };
   }
 
   function hasValidMoves3D() {
@@ -405,96 +732,114 @@
     const n = state.cubeSize;
     const b = state.cubeBoard;
     let changed = false;
+    const allMergedValues = [];
     for (let y = 0; y < n; y++) {
       for (let z = 0; z < n; z++) {
         const line = [];
         for (let x = 0; x < n; x++) line.push(b[x][y][z]);
         const orig = line.slice();
-        let result;
+        let result, mergedValues;
         if (dir === "left") {
-          result = slideAndMergeLine3D(line).result;
+          ({ result, mergedValues } = slideAndMergeLine3D(line));
         } else {
           const rev = line.slice().reverse();
-          const r = slideAndMergeLine3D(rev);
-          result = r.result.slice().reverse();
+          ({ result, mergedValues } = slideAndMergeLine3D(rev));
+          result = result.slice().reverse();
         }
         for (let x = 0; x < n; x++) {
           if (b[x][y][z] !== result[x]) changed = true;
           b[x][y][z] = result[x];
         }
+        allMergedValues.push(...mergedValues);
       }
     }
-    return changed;
+    return { changed, mergedValues: allMergedValues };
   }
 
   function shiftY(dir) {
     const n = state.cubeSize;
     const b = state.cubeBoard;
     let changed = false;
+    const allMergedValues = [];
     for (let x = 0; x < n; x++) {
       for (let z = 0; z < n; z++) {
         const line = [];
         for (let y = 0; y < n; y++) line.push(b[x][y][z]);
         const orig = line.slice();
-        let result;
+        let result, mergedValues;
         if (dir === "up") {
-          result = slideAndMergeLine3D(line).result;
+          ({ result, mergedValues } = slideAndMergeLine3D(line));
         } else {
           const rev = line.slice().reverse();
-          const r = slideAndMergeLine3D(rev);
-          result = r.result.slice().reverse();
+          ({ result, mergedValues } = slideAndMergeLine3D(rev));
+          result = result.slice().reverse();
         }
         for (let y = 0; y < n; y++) {
           if (b[x][y][z] !== result[y]) changed = true;
           b[x][y][z] = result[y];
         }
+        allMergedValues.push(...mergedValues);
       }
     }
-    return changed;
+    return { changed, mergedValues: allMergedValues };
   }
 
   function shiftZ(dir) {
     const n = state.cubeSize;
     const b = state.cubeBoard;
     let changed = false;
+    const allMergedValues = [];
     for (let x = 0; x < n; x++) {
       for (let y = 0; y < n; y++) {
         const line = [];
         for (let z = 0; z < n; z++) line.push(b[x][y][z]);
         const orig = line.slice();
-        let result;
+        let result, mergedValues;
         if (dir === "deep") {
-          result = slideAndMergeLine3D(line).result;
+          ({ result, mergedValues } = slideAndMergeLine3D(line));
         } else {
           const rev = line.slice().reverse();
-          const r = slideAndMergeLine3D(rev);
-          result = r.result.slice().reverse();
+          ({ result, mergedValues } = slideAndMergeLine3D(rev));
+          result = result.slice().reverse();
         }
         for (let z = 0; z < n; z++) {
           if (b[x][y][z] !== result[z]) changed = true;
           b[x][y][z] = result[z];
         }
+        allMergedValues.push(...mergedValues);
       }
     }
-    return changed;
+    return { changed, mergedValues: allMergedValues };
   }
 
   function makeMove3D(dir) {
     const oldBoard = JSON.parse(JSON.stringify(state.cubeBoard));
     const oldScore = state.cubeScore;
     const oldWon = state.won3d;
-    let changed = false;
-    if (dir === "left") changed = shiftX("left");
-    else if (dir === "right") changed = shiftX("right");
-    else if (dir === "up") changed = shiftY("up");
-    else if (dir === "down") changed = shiftY("down");
-    else if (dir === "deep") changed = shiftZ("deep");
-    else if (dir === "toward") changed = shiftZ("toward");
-    if (changed) {
+    let moveResult = { changed: false, mergedValues: [] };
+    if (dir === "left") moveResult = shiftX("left");
+    else if (dir === "right") moveResult = shiftX("right");
+    else if (dir === "up") moveResult = shiftY("up");
+    else if (dir === "down") moveResult = shiftY("down");
+    else if (dir === "deep") moveResult = shiftZ("deep");
+    else if (dir === "toward") moveResult = shiftZ("toward");
+    if (moveResult.changed) {
       state.undoSnapshot = { board3d: oldBoard, score: oldScore, won: oldWon, keepPlaying: state.keepPlaying, mode: "3d", cubeSize: state.cubeSize };
       state.best = Math.max(state.best, state.cubeScore);
+
+      // Trigger merge effects for each merged value
+      const canvas = byId("cube-canvas");
+      const canvasRect = canvas.getBoundingClientRect();
+      const centerX = canvasRect.left + canvasRect.width / 2;
+      const centerY = canvasRect.top + canvasRect.height / 2;
+      for (const mergedValue of moveResult.mergedValues) {
+        triggerFirstAppearance(mergedValue, centerX, centerY);
+        triggerComboEffect(mergedValue, centerX, centerY);
+      }
+
       spawnTile3D();
       const maxVal = Math.max(...state.cubeBoard.flat().flat());
+      checkTributeBanner(maxVal);
       if (maxVal >= 2048 && !state.won3d) {
         state.won3d = true;
         byId("status-banner").classList.remove("hidden");
