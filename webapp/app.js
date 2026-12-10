@@ -646,6 +646,11 @@
     else if (k === "e") { e.preventDefault(); if (gameState.mode === "3d") makeMove3D("toward"); }
   });
 
+  // Keep focus on document for keyboard input
+  window.addEventListener("click", () => { document.body.focus(); });
+  document.body.tabIndex = 0;
+  document.body.focus();
+
   // Touch / Drag for 3D camera
   canvas.addEventListener("mousedown", e => { uiState.isDragging = true; uiState.lastMouseX = e.clientX; uiState.lastMouseY = e.clientY; });
   window.addEventListener("mouseup", () => { uiState.isDragging = false; });
