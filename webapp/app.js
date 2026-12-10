@@ -634,7 +634,10 @@
   byId("btn-fs-close")?.addEventListener("click", function () { uiState.firstSessionDone = true; saveState(); hideFirstSession(); });
   byId("btn-cos-guide")?.addEventListener("click", function () { byId("cos-first-session").classList.remove("hidden"); byId("cos-fs-step-1").classList.remove("hidden"); byId("cos-fs-step-2").classList.add("hidden"); byId("cos-fs-step-3").classList.add("hidden"); });
 
-  // Keyboard
+  // Keyboard - make game board focusable for desktop arrow/WASD input
+  const ensureFocus = () => { byId("game-board")?.focus(); byId("cube-canvas")?.focus(); };
+  window.addEventListener("click", ensureFocus);
+  window.addEventListener("touchstart", ensureFocus, {passive: true});
   document.addEventListener("keydown", function (e) {
     if (e.target.tagName === "SELECT" || e.target.tagName === "INPUT") return;
     const k = e.key.toLowerCase();
@@ -646,10 +649,9 @@
     else if (k === "e") { e.preventDefault(); if (gameState.mode === "3d") makeMove3D("toward"); }
   });
 
-  // Keep focus on document for keyboard input
-  window.addEventListener("click", () => { document.body.focus(); });
-  document.body.tabIndex = 0;
-  document.body.focus();
+  // Make game elements focusable for keyboard
+  byId("game-board")?.setAttribute("tabindex", "0");
+  byId("cube-canvas")?.setAttribute("tabindex", "0");
 
   // Touch / Drag for 3D camera
   canvas.addEventListener("mousedown", e => { uiState.isDragging = true; uiState.lastMouseX = e.clientX; uiState.lastMouseY = e.clientY; });
