@@ -114,10 +114,10 @@
     }
   }
 
-  // Screen shake via CSS transform on main container
+  // Screen shake via CSS transform on game board (not shell, to avoid flex conflicts)
   function screenShake(intensity, duration) {
-    const shell = document.querySelector(".shell");
-    if (!shell) return;
+    const target = document.querySelector("#game-board") || document.querySelector("#cube-canvas") || document.querySelector(".shell");
+    if (!target) return;
     const start = performance.now();
     function shakeFrame(now) {
       const elapsed = now - start;
@@ -125,11 +125,11 @@
       const currentIntensity = intensity * (1 - progress);
       const offsetX = (Math.random() - 0.5) * currentIntensity * 2;
       const offsetY = (Math.random() - 0.5) * currentIntensity * 2;
-      shell.style.transform = `translate(${offsetX}px, ${offsetY}px)`;
+      target.style.transform = `translate(${offsetX}px, ${offsetY}px)`;
       if (progress < 1) {
         requestAnimationFrame(shakeFrame);
       } else {
-        shell.style.transform = "";
+        target.style.transform = "";
       }
     }
     requestAnimationFrame(shakeFrame);
@@ -150,9 +150,9 @@
     if (state.firstSeenNumbers.has(value)) return;
     state.firstSeenNumbers.add(value);
     const color = getTileColor(value);
-    const intensity = 1.0 + Math.log2(value / 4) * 0.3;
-    triggerParticles(centerX, centerY, color, Math.floor(20 * intensity), intensity);
-    screenShake(3 * intensity, 300);
+    const intensity = 1.0 + Math.log2(value / 4) * 0.5;
+    triggerParticles(centerX, centerY, color, Math.floor(30 * intensity), intensity);
+    screenShake(5 * intensity, 400);
   }
 
   // Chain Merge Combo
@@ -170,10 +170,10 @@
 
     if (state.comboCount >= 2) {
       const color = getTileColor(mergedValue);
-      const intensity = 1.0 + state.comboCount * 0.4;
-      const particleCount = Math.floor(15 * intensity);
+      const intensity = 1.0 + state.comboCount * 0.6;
+      const particleCount = Math.floor(25 * intensity);
       triggerParticles(centerX, centerY, color, particleCount, intensity);
-      screenShake(2 * intensity, 250);
+      screenShake(3 * intensity, 300);
 
       // Show combo indicator
       showComboIndicator(state.comboCount, centerX, centerY);
@@ -224,15 +224,15 @@
     // Maximum salute + screen wave
     const colors = ["#fbbf24", "#f59e0b", "#fb923c", "#fca5a5", "#fde047", "#7dd3fc", "#d8b4fe"];
     for (const color of colors) {
-      triggerParticles(x, y, color, 30, 2.5);
+      triggerParticles(x, y, color, 50, 3.0);
     }
-    screenShake(12, 800);
+    screenShake(20, 1000);
 
     // Screen wave effect
-    const shell = document.querySelector(".shell");
-    if (shell) {
-      shell.style.animation = "screen-wave 800ms ease-out";
-      setTimeout(() => { shell.style.animation = ""; }, 800);
+    const target = document.querySelector("#game-board") || document.querySelector("#cube-canvas") || document.querySelector(".shell");
+    if (target) {
+      target.style.animation = "screen-wave 1000ms ease-out";
+      setTimeout(() => { target.style.animation = ""; }, 1000);
     }
   }
 
