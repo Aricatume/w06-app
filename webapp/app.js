@@ -526,7 +526,6 @@
     if (gameState.mode === "2d") {
       document.documentElement.classList.remove("no-scroll");
       document.body.classList.remove("no-scroll");
-      byId("touch-blocker").style.display = "none";
       byId("game-card").classList.remove("hidden");
       byId("game-board").classList.remove("hidden");
       byId("dir-panel-3d").classList.add("hidden");
@@ -535,7 +534,6 @@
     } else {
       document.documentElement.classList.add("no-scroll");
       document.body.classList.add("no-scroll");
-      byId("touch-blocker").style.display = "block";
       byId("game-card").classList.remove("hidden");
       byId("game-board").classList.add("hidden");
       byId("dir-panel-3d").classList.remove("hidden");
@@ -589,50 +587,85 @@
 
   // 2D buttons
   ["up","down","left","right"].forEach(dir => {
-    byId("btn-" + dir)?.addEventListener("click", () => makeMove(dir));
+    const btn = byId("btn-" + dir);
+    if (btn) {
+      btn.style.touchAction = "manipulation";
+      btn.addEventListener("click", () => makeMove(dir));
+    }
   });
 
   // 3D buttons
   ["dir-up","dir-down","dir-left","dir-right","dir-deep","dir-toward"].forEach(id => {
-    byId(id)?.addEventListener("click", function () { makeMove3D(this.dataset.dir); });
+    const btn = byId(id);
+    if (btn) {
+      btn.style.touchAction = "manipulation";
+      btn.addEventListener("click", function () { makeMove3D(this.dataset.dir); });
+    }
   });
 
-  byId("btn-cam-reset")?.addEventListener("click", function () {
-    uiState.cameraY = uiState.cameraTargetY = 0;
-    uiState.cameraX = uiState.cameraTargetX = 0.5;
-    uiState.cameraZoom = 1;
-    saveState(); render3D();
+  // All other buttons
+  ["btn-cam-reset","btn-zoom-in","btn-zoom-out","mode-2d","mode-3d","btn-new-game","btn-undo","btn-continue","btn-open-guide","btn-guide-next","btn-guide-close","btn-fs-next","btn-fs-next-2","btn-fs-close","btn-cos-guide"].forEach(id => {
+    const btn = byId(id);
+    if (btn) {
+      btn.style.touchAction = "manipulation";
+      btn.addEventListener("click", function () {
+        switch (this.id) {
+          case "btn-cam-reset":
+            uiState.cameraY = uiState.cameraTargetY = 0;
+            uiState.cameraX = uiState.cameraTargetX = 0.5;
+            uiState.cameraZoom = 1;
+            saveState(); render3D();
+            break;
+          case "btn-zoom-in":
+            uiState.cameraZoom = Math.min(3, uiState.cameraZoom + 0.25); saveState(); render3D();
+            break;
+          case "btn-zoom-out":
+            uiState.cameraZoom = Math.max(0.4, uiState.cameraZoom - 0.25); saveState(); render3D();
+            break;
+          case "mode-2d":
+            gameState.mode = uiState.mode = "2d"; Game.switchMode(gameState, "2d"); saveState(); renderAll();
+            break;
+          case "mode-3d":
+            gameState.mode = uiState.mode = "3d"; Game.switchMode(gameState, "3d"); saveState(); renderAll();
+            break;
+          case "btn-new-game":
+            byId("status-banner").classList.add("hidden");
+            const size = Number(byId("select-grid-size").value);
+            Game.newGame(gameState, size);
+            Game.resetEffectsState(gameState.effects);
+            renderAll();
+            break;
+          case "btn-undo":
+            if (Game.undoMove(gameState)) { byId("status-banner").classList.add("hidden"); saveState(); renderAll(); }
+            break;
+          case "btn-continue":
+            Game.continueGame(gameState); byId("status-banner").classList.add("hidden");
+            break;
+          case "btn-open-guide":
+            byId("guide-card").classList.remove("hidden");
+            break;
+          case "btn-guide-next":
+            byId("guide-step-1").classList.add("hidden"); byId("guide-step-2").classList.remove("hidden");
+            break;
+          case "btn-guide-close":
+            byId("guide-card").classList.add("hidden");
+            break;
+          case "btn-fs-next":
+            byId("cos-fs-step-1").classList.add("hidden"); byId("cos-fs-step-2").classList.remove("hidden");
+            break;
+          case "btn-fs-next-2":
+            byId("cos-fs-step-2").classList.add("hidden"); byId("cos-fs-step-3").classList.remove("hidden");
+            break;
+          case "btn-fs-close":
+            uiState.firstSessionDone = true; saveState(); hideFirstSession();
+            break;
+          case "btn-cos-guide":
+            byId("cos-first-session").classList.remove("hidden"); byId("cos-fs-step-1").classList.remove("hidden"); byId("cos-fs-step-2").classList.add("hidden"); byId("cos-fs-step-3").classList.add("hidden");
+            break;
+        }
+      });
+    }
   });
-  byId("btn-zoom-in")?.addEventListener("click", function () { uiState.cameraZoom = Math.min(3, uiState.cameraZoom + 0.25); saveState(); render3D(); });
-  byId("btn-zoom-out")?.addEventListener("click", function () { uiState.cameraZoom = Math.max(0.4, uiState.cameraZoom - 0.25); saveState(); render3D(); });
-
-  byId("mode-2d")?.addEventListener("click", function () { gameState.mode = uiState.mode = "2d"; Game.switchMode(gameState, "2d"); saveState(); renderAll(); });
-  byId("mode-3d")?.addEventListener("click", function () { gameState.mode = uiState.mode = "3d"; Game.switchMode(gameState, "3d"); saveState(); renderAll(); });
-
-  byId("btn-new-game")?.addEventListener("click", function () {
-    byId("status-banner").classList.add("hidden");
-    const size = Number(byId("select-grid-size").value);
-    Game.newGame(gameState, size);
-    Game.resetEffectsState(gameState.effects);
-    renderAll();
-  });
-
-  byId("btn-undo")?.addEventListener("click", function () {
-    if (Game.undoMove(gameState)) { byId("status-banner").classList.add("hidden"); saveState(); renderAll(); }
-  });
-
-  byId("btn-continue")?.addEventListener("click", function () {
-    Game.continueGame(gameState); byId("status-banner").classList.add("hidden");
-  });
-
-  byId("btn-open-guide")?.addEventListener("click", function () { byId("guide-card").classList.remove("hidden"); });
-  byId("btn-guide-next")?.addEventListener("click", function () { byId("guide-step-1").classList.add("hidden"); byId("guide-step-2").classList.remove("hidden"); });
-  byId("btn-guide-close")?.addEventListener("click", function () { byId("guide-card").classList.add("hidden"); });
-
-  byId("btn-fs-next")?.addEventListener("click", function () { byId("cos-fs-step-1").classList.add("hidden"); byId("cos-fs-step-2").classList.remove("hidden"); });
-  byId("btn-fs-next-2")?.addEventListener("click", function () { byId("cos-fs-step-2").classList.add("hidden"); byId("cos-fs-step-3").classList.remove("hidden"); });
-  byId("btn-fs-close")?.addEventListener("click", function () { uiState.firstSessionDone = true; saveState(); hideFirstSession(); });
-  byId("btn-cos-guide")?.addEventListener("click", function () { byId("cos-first-session").classList.remove("hidden"); byId("cos-fs-step-1").classList.remove("hidden"); byId("cos-fs-step-2").classList.add("hidden"); byId("cos-fs-step-3").classList.add("hidden"); });
 
   // Keyboard - make game board focusable for desktop arrow/WASD input
   const ensureFocus = () => { byId("game-board")?.focus(); byId("cube-canvas")?.focus(); };
@@ -688,10 +721,7 @@
   function initTelegramWebView() {
     const tg = window.Telegram?.WebView;
     if (tg) { try { tg.expand(); } catch(_) {} try { tg.MainButton?.hide(); } catch(_) {} }
-    if (gameState.mode === "3d") byId("touch-blocker").style.display = "block";
   }
-
-  function setTouchBlocker(active) { byId("touch-blocker").style.display = active ? "block" : "none"; }
 
   window.addEventListener("resize", () => { if (gameState.mode === "3d") resizeCanvas(); });
 
