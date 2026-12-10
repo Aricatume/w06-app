@@ -101,3 +101,66 @@ button, select { background: #1e293b; color: #f8fafc; border: 1px solid rgba(148
 #cos-first-session h2 { font-size: 16px; margin: 0 0 8px; color: #f8fafc; }
 #cos-first-session p { font-size: 13px; line-height: 1.5; color: #cbd5e1; margin: 0 0 12px; }
 #cos-first-session .btn { font-size: 13px; padding: 8px 14px; }
+
+/* ---- First Session (class-based, Jony Ive lens) ---- */
+.cos-first-session { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px; margin-bottom: 10px; text-align: center; }
+.cos-first-session h2 { font-size: 16px; margin: 0 0 8px; color: #f8fafc; font-weight: 600; letter-spacing: -0.01em; }
+.cos-first-session p { font-size: 13px; line-height: 1.55; color: #cbd5e1; margin: 0 0 12px; font-weight: 400; }
+.cos-first-session .btn { font-size: 13px; padding: 8px 14px; border-radius: 10px; transition: background 120ms ease, border-color 120ms ease, transform 80ms ease; }
+.cos-first-session .btn:active { transform: scale(0.98); }
+
+.cos-fs-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; margin: 0 auto 12px; max-width: 360px; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,0.15), 0 0 0 1px rgba(148,163,184,0.08); }
+.cos-fs-card h2 { font-size: 16px; margin: 0 0 8px; color: #f8fafc; font-weight: 600; letter-spacing: -0.01em; }
+.cos-fs-card p { font-size: 13px; line-height: 1.55; color: #cbd5e1; margin: 0 0 14px; font-weight: 400; }
+.cos-fs-card .btn { font-size: 13px; padding: 10px 18px; border-radius: 10px; min-width: 160px; transition: background 120ms ease, border-color 120ms ease, transform 80ms ease; }
+.cos-fs-card .btn:active { transform: scale(0.98); }
+
+.cos-guide-btn { font-size: 12px; padding: 6px 12px; border-radius: 999px; background: var(--surface); color: var(--text); border: 1px solid var(--border); cursor: pointer; transition: background 120ms ease, border-color 120ms ease, color 120ms ease, transform 80ms ease; }
+.cos-guide-btn:hover { background: rgba(255,255,255,0.05); border-color: rgba(148,163,184,0.5); }
+.cos-guide-btn:active { transform: scale(0.96); }
+.cos-guide-btn:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+
+.cos-map-stage { display: flex; flex-direction: column; gap: 8px; padding: 4px 0; }
+.cos-map-stage .stage { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; transition: border-color 120ms ease, background 120ms ease; }
+.cos-map-stage .stage:hover { border-color: rgba(148,163,184,0.5); background: rgba(255,255,255,0.02); }
+.cos-map-stage .stage.active { border-color: #2563eb; background: rgba(37,99,235,0.08); }
+.cos-map-stage .stage-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border); flex-shrink: 0; transition: background 120ms ease, transform 120ms ease; }
+.cos-map-stage .stage.active .stage-dot { background: #2563eb; transform: scale(1.2); }
+.cos-map-stage .stage.completed .stage-dot { background: #16a34a; }
+.cos-map-stage .stage-label { font-size: 13px; color: #cbd5e1; font-weight: 400; }
+.cos-map-stage .stage.active .stage-label { color: #f8fafc; font-weight: 500; }
+.cos-map-stage .stage.completed .stage-label { color: #86efac; }
+
+/* Responsive breakpoints at 390/820/1366px */
+@media (max-width: 390px) {
+  .cos-first-session, .cos-fs-card { padding: 14px; margin-bottom: 8px; }
+  .cos-first-session h2, .cos-fs-card h2 { font-size: 15px; }
+  .cos-first-session p, .cos-fs-card p { font-size: 12px; }
+  .cos-first-session .btn, .cos-fs-card .btn { padding: 8px 12px; font-size: 12px; min-width: 140px; }
+  .cos-map-stage .stage { padding: 8px 10px; gap: 8px; }
+  .cos-map-stage .stage-label { font-size: 12px; }
+}
+
+@media (min-width: 391px) and (max-width: 820px) {
+  .cos-first-session, .cos-fs-card { padding: 16px; }
+  .cos-first-session h2, .cos-fs-card h2 { font-size: 16px; }
+  .cos-first-session p, .cos-fs-card p { font-size: 13px; }
+  .cos-map-stage .stage { padding: 10px 12px; }
+  .cos-map-stage .stage-label { font-size: 13px; }
+}
+
+@media (min-width: 821px) and (max-width: 1366px) {
+  .cos-first-session, .cos-fs-card { padding: 20px; max-width: 420px; }
+  .cos-first-session h2, .cos-fs-card h2 { font-size: 17px; }
+  .cos-first-session p, .cos-fs-card p { font-size: 14px; line-height: 1.6; }
+  .cos-map-stage { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 10px; }
+  .cos-map-stage .stage { flex: 1; min-width: 180px; max-width: 280px; justify-content: center; }
+}
+
+@media (min-width: 1367px) {
+  .cos-first-session, .cos-fs-card { padding: 24px; max-width: 480px; }
+  .cos-first-session h2, .cos-fs-card h2 { font-size: 18px; }
+  .cos-first-session p, .cos-fs-card p { font-size: 14px; line-height: 1.6; }
+  .cos-map-stage { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 12px; }
+  .cos-map-stage .stage { flex: 1; min-width: 200px; max-width: 300px; justify-content: center; }
+}
