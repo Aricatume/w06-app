@@ -1,0 +1,45 @@
+{
+  "artifact_gate": "W06-5j4e0ii0",
+  "bundle_sha256": "38c10c7c5283328de5e8bd8c771f1c701d07dc0b366c1d261a412f007f14a789",
+  "digest_scope": "bundle_sha256 = sha256(canonical files-map of the published payload listed in 'files'; excludes build tooling and manifest.json itself",
+  "distribution_notes": [
+    "index.html в бандле: '../engine/2048-core.js' -> './engine/2048-core.js' (фикс 404 на Pages-корне; исходник webapp/index.html не тронут)",
+    "catalog.json сгенерирован из w06-vault/items.json (игрой не используется)",
+    "трибьют-URL — только явный клик пользователя (t.me/tribute, web.tribute.tg)"
+  ],
+  "files": {
+    ".nojekyll": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size_bytes": 0
+    },
+    "app.js": {
+      "sha256": "869bbe0d1859cb2cd427cee05d86935d6ffb63fde01ef8ed5b619dd699ff0052",
+      "size_bytes": 53312
+    },
+    "catalog.json": {
+      "sha256": "5b56590f7f7867d978798f3497b9312f98bffd3d84774bee6ff29a618e3d09e4",
+      "size_bytes": 134
+    },
+    "engine/2048-core.js": {
+      "sha256": "1c904d831d5da72e90bb9be5bea310e5394ea911541cb3d6e569606dfb7394af",
+      "size_bytes": 18306
+    },
+    "index.html": {
+      "sha256": "98dc7a892a5aad6e156a4290e0b6046926a0fa33d34328207ac34d9182f087a9",
+      "size_bytes": 7638
+    },
+    "smart-meta.js": {
+      "sha256": "a7ccf66ad44d7f15f1364905e1f4c671260f5f916b04fae4c7d423e651a129b0",
+      "size_bytes": 3446
+    },
+    "style.css": {
+      "sha256": "1fdd73b9d9cabb03573a4eba0b0c32155155b0c9727c9d8bfacc1c68bc476f24",
+      "size_bytes": 16879
+    }
+  },
+  "product_id": "w06-app",
+  "runtime": "static-serverless-pages",
+  "schema_version": "1.1.0",
+  "source_commit": "8c38852",
+  "workspace": "W06"
+}

@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self';" />
+  <title>2048 · Настраиваемая сетка и рандом</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <main class="shell">
+    <header class="header">
+      <span class="brand">2048</span>
+      <div class="mode-switch" role="radiogroup" aria-label="Режим игры">
+        <button id="mode-2d" type="button" data-mode="2d" class="mode-btn active">2D Доска</button>
+        <button id="mode-3d" type="button" data-mode="3d" class="mode-btn">3D Куб</button>
+      </div>
+      <button id="btn-open-guide" class="btn-guide" type="button">Гид</button>
+      <button id="btn-cos-guide" class="cos-guide-btn" type="button">Гид / Экскурсия</button>
+    </header>
+
+    <section id="cos-first-session" class="cos-first-session">
+      <button id="btn-fs-x" type="button" aria-label="Закрыть подсказку">×</button>
+      <div id="cos-fs-step-1" class="cos-fs-card">
+        <h2>Первый свайп — живое слияние</h2>
+        <p>Доска 2048 готова. Сделай свайп — две плитки 2 сольются в 4. Увидишь салют и лёгкую тряску: это First Appearance эффект для числа 4.</p>
+        <button id="btn-fs-next" class="btn primary" type="button">Свайпни</button>
+      </div>
+      <div id="cos-fs-step-2" class="cos-fs-card hidden">
+        <h2>Цепочка растёт — комбо загорается</h2>
+        <p>Продолжай: 4→8→16. Каждое новое число — свой салют. Подряд идущие слияния с ростом числа зажигают счётчик комбо: 2x, 3x... Эффекты усиливаются.</p>
+        <button id="btn-fs-next-2" class="btn primary" type="button">Продолжи цепочку</button>
+      </div>
+      <div id="cos-fs-step-3" class="cos-fs-card hidden">
+        <h2>Достижение 1024 — тихое предложение</h2>
+        <p>Когда дойдёшь до 1024, внизу появится строка: предложение поддержать разработку. Один тап на крестик — и она уйдёт до конца этой партии. В 2048 повторится с максимальным салютом.</p>
+        <button id="btn-fs-close" class="btn primary" type="button">Понял, играю дальше</button>
+      </div>
+    </section>
+
+    <section id="guide-card" class="hidden">
+      <div id="guide-step-1">
+        <h2>Один свайп соединяет пару</h2>
+        <p>Свайпните в любом направлении: одинаковые числа складываются, свободные клетки заполняются.</p>
+        <button id="btn-guide-next" class="btn primary guide-btn" type="button">Попробовать шаг 2</button>
+      </div>
+      <div id="guide-step-2" class="hidden">
+        <h2>Чистое поле ждёт ход</h2>
+        <p>Клетки с числами будто светятся. Свайпните, чтобы создать больше. Цель — собрать 2048.</p>
+        <button id="btn-guide-close" class="btn primary guide-btn" type="button">Начать партию</button>
+      </div>
+    </section>
+    <section id="game-card">
+      <div class="stats">
+        <div><span>Счёт</span><strong id="score-value">0</strong></div>
+        <div><span>Рекорд</span><strong id="best-value">0</strong></div>
+        <div><span>Ступень</span><strong id="stage-badge">S0 Уютная классика</strong></div>
+      </div>
+      <div class="controls">
+        <div>
+          <label for="select-grid-size">Размер поля</label>
+          <select id="select-grid-size">
+            <option value="3">3</option>
+            <option value="4" selected>4</option>
+            <option value="5">5</option>
+            <option value="6">6</option>
+          </select>
+        </div>
+        <div>
+          <label for="select-four-chance">Шанс 4</label>
+          <select id="select-four-chance">
+            <option value="0">0</option>
+            <option value="10" selected>10</option>
+            <option value="25">25</option>
+            <option value="50">50</option>
+          </select>
+        </div>
+        <div>
+          <label for="select-spawn-pool">Пул спавна</label>
+          <select id="select-spawn-pool">
+            <option value="classic" selected>classic</option>
+            <option value="warmup">warmup</option>
+            <option value="large">large</option>
+          </select>
+        </div>
+      </div>
+      <p id="spawn-formula">Распределение спавна: 2 — 90%, 4 — 10%</p>
+      <div id="game-board" class="game-board grid-4">
+        <div class="tile" data-value="2">2</div>
+        <div class="tile" data-value="2">2</div>
+        <div class="cell-empty"></div>
+        <div class="cell-empty"></div>
+        <div class="cell-empty"></div>
+        <div class="cell-empty"></div>
+        <div class="cell-empty"></div>
+        <div class="cell-empty"></div>
+        <div class="cell-empty"></div>
+        <div class="cell-empty"></div>
+        <div class="cell-empty"></div>
+        <div class="cell-empty"></div>
+        <div class="cell-empty"></div>
+        <div class="cell-empty"></div>
+        <div class="cell-empty"></div>
+        <div class="cell-empty"></div>
+        <div class="cell-empty"></div>
+      </div>
+      <canvas id="cube-canvas" class="hidden"></canvas>
+      <div id="dir-panel-3d" class="dir-panel hidden">
+        <div class="dir-row"><button id="dir-up" type="button" data-dir="up">Y+ Вверх</button><button id="dir-down" type="button" data-dir="down">Y- Вниз</button></div>
+        <div class="dir-row"><button id="dir-left" type="button" data-dir="left">X- Влево</button><button id="dir-right" type="button" data-dir="right">X+ Вправо</button></div>
+        <div class="dir-row"><button id="dir-deep" type="button" data-dir="deep">Z- Вглубь</button><button id="dir-toward" type="button" data-dir="toward">Z+ На себя</button></div>
+        <div class="dir-row"><button id="btn-cam-reset" type="button">Сброс вида камеры</button></div>
+        <div class="dir-row"><button id="btn-zoom-in" type="button">+</button><button id="btn-zoom-out" type="button">-</button></div>
+      </div>
+      <div class="controls">
+        <button id="btn-new-game" class="btn primary" type="button">Новая партия</button>
+        <button id="btn-undo" class="btn" type="button">Ход назад</button>
+      </div>
+    </section>
+    <section id="status-banner" class="card hidden">
+      <p id="status-text"></p>
+      <button id="btn-continue" class="btn primary" type="button">Продолжить дальше</button>
+    </section>
+    <div id="rec-slot"></div>
+    <footer id="tribute-footer" class="hidden">
+      <button id="tribute-footer-btn" type="button">Нравится игра? Можно сказать спасибо</button>
+    </footer>
+  </main>
+  <script src="./engine/2048-core.js"></script>
+  <script src="./smart-meta.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
